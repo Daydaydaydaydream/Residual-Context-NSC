@@ -319,3 +319,13 @@ python scripts/make_figures.py
 - 项目规划：[`docs/project-plan.md`](docs/project-plan.md)
 - 立项书：[`英文源文件`](docs/ProjectProposal-en.md) · [`正式 PDF`](docs/ProjectProposal-en.pdf)
 - NSC 方法论文与官方实现：[论文](https://arxiv.org/abs/2609.23087) · [代码仓库](https://github.com/Optima-CityU/neural-spectral-capacity)
+
+## 补充分析：置信区间与嵌入分组
+
+冻结设置下的 2,000 次分层架构 bootstrap，以及全部嵌入配置分组的预算诊断：
+
+```bash
+python scripts/supplementary_analysis.py --repeats 2000 --seed 20261128
+```
+
+结果与证据边界见 [`results/supplementary/README.md`](results/supplementary/README.md)。主方法的排序增量区间跨零；严格嵌入分组后全部组不足 10 个架构，只报告描述统计。这些补充分析不修改已冻结设置或主实验结果。
