@@ -48,7 +48,7 @@ Compare the summary with the values above and list the output files with `ls wor
 
 - `beta-sweep/beta_sweep.{csv,md,json}` records the development grid search.
 - `stage1-dev/{ranking.md,budget.md,tables.json,beta-curve.csv,fig1-rho-vs-beta.png}` contains the Stage 1 development tables and a plot regenerated from the new sweep.
-- `stage2/stage2-comparison.{md,json}` contains both splits and all five methods, including the frozen Stage 1 results on the final split.
+- `stage2/stage2-comparison.{md,json}` contains both splits and all seven methods, including the frozen Stage 1 results on the final split.
 
 The clean virtual environment was created locally. The package index did not provide the build dependency `setuptools>=68`, so the measured run used locally available dependencies.
 
@@ -95,12 +95,12 @@ These are measured wall-clock times on macOS arm64 with dependencies already ins
 | Stage 1 final main | `NSC_BETA=-100 NSC_FORM=signed NSC_SCOPE=ffn python course/nsc-starter/evaluate.py --split final --student scripts/student_score.py --output work/repro/final/main.json` | 0.72 s | `work/repro/final/main.json`. Main ρ = 0.973381 and 50M Top-1 absolute regret = 2.5887 PPL. |
 | Stage 1 final exponential | `NSC_BETA=-100 NSC_FORM=exponential NSC_SCOPE=ffn python course/nsc-starter/evaluate.py --split final --student scripts/student_score.py --output work/repro/final/exponential.json` | 0.58 s | `work/repro/final/exponential.json`. Exponential ρ = 0.973465. |
 | Stage 1 final joint | `NSC_BETA=-1 NSC_FORM=signed NSC_SCOPE=joint python course/nsc-starter/evaluate.py --split final --student scripts/student_score.py --output work/repro/final/joint.json` | 0.58 s | `work/repro/final/joint.json`. Joint ρ = 0.966205. |
-| Stage 2 comparison | `python scripts/stage2_comparison.py` | 1.35 s | Regenerates `results/tables/stage2-comparison.{md,json}` with all five methods on both splits. Stage 2 dev/final ρ = 0.975266 / 0.977978. Final controlled τ_b = 0.394595 and 50M Top-1 absolute regret = 1.3291 PPL. |
+| Stage 2 comparison | `python scripts/stage2_comparison.py` | 1.35 s | Regenerates `results/tables/stage2-comparison.{md,json}` with all seven methods on both splits. Stage 2 dev/final ρ = 0.975266 / 0.977978. Final controlled τ_b = 0.394595 and 50M Top-1 absolute regret = 1.3291 PPL. |
 | Supplementary analysis | `python scripts/supplementary_analysis.py --repeats 2000 --seed 20261128 --output-dir work/repro/supplementary` | 4.50 s | `work/repro/supplementary/{analysis.json,bootstrap.md,embedding-groups.md,embedding-selection.csv}`. Both 95% intervals for the main method's change in ρ versus NSC include zero. |
 | Tests | `pytest` | 1.36 s | `165 passed`. |
 | AutoFormer synthetic check | `python scripts/eval_autoformer_stub.py --dry-run` | 0.21 s | `PASS: wide-first > narrow-first > uniform-narrow`. Prints three scores. |
 
-Stage 1 settings were selected on development and frozen for final evaluation. Stage 2's final results are exploratory because the method was designed after inspecting final-split errors. The AutoFormer self-check uses synthetic subnet specifications. The [blind evaluation protocol](docs/roadmap/autoformer-blind-protocol.md) describes the planned external experiment.
+Stage 1 settings were selected on development and frozen for final evaluation. Stage 2's final results are exploratory because the method was designed after inspecting final-split errors. The AutoFormer self-check uses synthetic subnet specifications. The [validation record](validation/README.md) links the frozen preregistration, real LiteTransformerSearch ablations, and causal training protocol.
 
 ## 研究问题
 

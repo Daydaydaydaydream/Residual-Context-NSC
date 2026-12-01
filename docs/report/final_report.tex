@@ -1,7 +1,7 @@
 % Compile twice with pdfLaTeX. XeTeX supports the offline build as well.
 \IfFileExists{size12.clo}{\documentclass[12pt,a4paper]{article}}%
   {\documentclass[11pt,a4paper]{article}}
-\usepackage[margin=0.8in]{geometry}
+\usepackage[margin=2.5cm]{geometry}
 \usepackage{amsmath,amssymb,booktabs,graphicx}
 \ifdefined\XeTeXversion
   \usepackage{fontspec}
@@ -41,8 +41,8 @@
 \setlength{\parskip}{3pt}
 \setlength{\abovecaptionskip}{4pt}
 \setlength{\belowcaptionskip}{3pt}
-\setlength{\floatsep}{7pt plus 2pt minus 2pt}
-\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{7pt plus 2pt minus 2pt}
 \setlength{\intextsep}{6pt plus 2pt minus 2pt}
 \clubpenalty=10000
 \widowpenalty=10000
@@ -67,11 +67,10 @@
 
 
 \section{Motivation}
-Neural architecture search uses inexpensive proxies to screen candidates before training.
-Neural Spectral Capacity (NSC) \cite{nsc} estimates capacity from weight matrix dimensions
-and adds the contributions across layers. This sum is invariant to the order of a fixed set
-of blocks. We ask whether a layer-order score improves performance ranking and budgeted
-selection, particularly when candidates have similar parameter counts.
+Neural Spectral Capacity (NSC) \cite{nsc} screens architectures before training by
+summing capacities derived from weight matrix dimensions. The sum is invariant to
+block order. We test whether a layer-order score improves ranking and budgeted
+selection, especially among similarly sized candidates.
 
 \section{Method and evaluation}
 \subsection{Stage 1 signed FFN context}
@@ -94,22 +93,22 @@ Negative \(\beta\) damps later FFN terms, positive \(\beta\) amplifies them, and
 weighting applies the same weight to \(A_l+F_l\). The exponential control replaces
 the rational weight by \(\exp(-|\beta|Q_l)\) for \(\beta<0\) and
 \(2-\exp(-|\beta|Q_l)\) for \(\beta>0\), with \(w=1\) at \(\beta=0\).
-The load proxy is motivated by an unnormalized ReLU branch with Gaussian weights
-and isotropic inputs. For these archived post-layer-normalized models it represents
-structure. Since \(s^4=1.6\times10^{-7}\), \(Q_l\) can be small, so the grid includes
+An unnormalized ReLU branch with Gaussian weights and isotropic inputs motivates
+the load proxy, which represents structure in these post-layer-normalized models.
+Since \(s^4=1.6\times10^{-7}\) can make \(Q_l\) small, the grid includes
 \(|\beta|\in\{100,1000\}\) to bring \(|\beta|Q_l\) into the effective range.
 
-Swapping FFN widths \([256,512]\) at \(d=128\) and \(H_l=4\) leaves NSC at 121.820170.
+Swapping FFN widths \([256,512]\) at \(d=128\) and \(H_l=4\) leaves NSC at 121.8202.
 The main score distinguishes the two orders and reverses its preference when \(\beta\)
 changes sign. Its additive ablation matches NSC on all 200 configurations.
 
 \subsection{Benchmark and selection protocol}
-The archive contains 200 decoder configurations from LiteTransformerSearch \cite{lts},
-split evenly between development and final evaluation. We rank against negative
-validation perplexity (PPL) on development and negative test PPL on final. We maximize
-development Spearman \(\rho\) over \(\{0,\allowbreak\pm0.1,\allowbreak\pm1,\allowbreak\pm10,\allowbreak\pm100,\allowbreak\pm1000\}\), breaking
-ties by smaller \(|\beta|\), then by the negative sign. The frozen values are \(-100\)
-for main and exponential and \(-1\) for joint.
+The LiteTransformerSearch archive \cite{lts} has 100 development and 100 final
+decoder configurations. We rank against negative validation and test perplexity
+(PPL), respectively. We maximize development Spearman \(\rho\) over
+\(\{0,\allowbreak\pm0.1,\allowbreak\pm1,\allowbreak\pm10,\allowbreak\pm100,\allowbreak\pm1000\}\),
+breaking ties by smaller \(|\beta|\) and then the negative sign. Frozen settings
+are \(-100\) for main and exponential and \(-1\) for joint.
 
 We report global Spearman \(\rho\), global Kendall \(\tau_b\), and controlled Kendall
 \(\tau_b\) for pairs of equal hidden width with a total parameter ratio of at least
@@ -140,6 +139,8 @@ selected PPL minus the best feasible PPL, averaged over 200 seeded tie-breaks.
     Exponential (\(-100\)) & 1 & 0.9722 & 0.9735 & \textbf{0.8816} & \textbf{0.8764} & 0.6000 & 0.3838 & 2.5887 \\
     Joint (\(-1\))         & 1 & 0.9702 & 0.9662 & 0.8634 & 0.8440 & 0.6333 & 0.3297 & 1.3715 \\
     Stage 2 SNDA           & 0 & \textbf{0.9753} & \textbf{0.9780} & 0.8788 & 0.8752 & 0.6333 & \textbf{0.3946} & \textbf{1.3291} \\
+    Scale-only             & 0 & 0.9398 & 0.9566 & 0.8097 & 0.8218 & 0.6222 & \textbf{0.3946} & \textbf{1.3291} \\
+    Depth-only             & 0 & 0.9711 & 0.9695 & 0.8691 & 0.8574 & 0.5667 & 0.2865 & 2.5887 \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -152,7 +153,7 @@ of eight budget settings and raises 50M Top-1 regret from 1.3715 to 2.5887.
 
 \begin{figure}[!htbp]
   \centering
-  \includegraphics[width=\linewidth]{figure1.pdf}
+  \includegraphics[width=0.96\linewidth]{figure1.pdf}
   \caption{Development Spearman \(\rho\) and global Kendall \(\tau_b\) versus
     \(|\beta|\). Solid lines show negative \(\beta\) and dashed lines show positive \(\beta\).}
   \label{fig:beta-sweep}
@@ -164,6 +165,7 @@ negative \(\beta\), the main and exponential \(\rho\) curves peak at
 degrades both ranking measures. The repository provides the grid, full budget
 tables and reproduction commands \cite{repo}.
 
+\clearpage
 \section{Diagnostic error analysis and scale-normalized extension}
 \subsection{Diagnostic errors}
 \label{sec:diagnostic-errors}
@@ -175,7 +177,6 @@ undiscounted attention can reward additional depth even when measured PPL worsen
 Third, projection shape and multiplicity capture the number of heads but omit
 complementarity and redundancy among learned heads.
 
-\newpage
 \subsection{Stage 2 scale-normalized depth-aware NSC}
 We retain the projection groups and use a separate scale for each matrix.
 With \(M=\max(m,n)\) the unit spectral scale \(s^2M=1\) removes size-dependent scaling
@@ -200,19 +201,39 @@ budget settings and all eight development settings match main. Development contr
 \(\tau_b\) falls from 0.6667 to 0.6333, and exponential retains the highest global
 \(\tau_b\) on both splits.
 
+Scale-only removes depth weighting, while Depth-only keeps \(s=0.02\). On final,
+Scale-only matches SNDA on controlled \(\tau_b\) and 50M Top-1 regret, but drops
+global \(\rho\) below NSC. Depth-only slightly improves global \(\rho\) over NSC,
+while its controlled \(\tau_b\) drops to 0.2865 and 50M regret remains 2.5887.
+The combination leads both global \(\rho\) columns. No single component reproduces
+that pattern, and the full budget results vary by cap and \(k\) \cite{repo}.
+
 We designed Stage 2 after inspecting final errors, so these results are exploratory.
 Controlled pairs share architectures and still differ in factors such as embedding
 configuration and depth. Each candidate has one archived trained outcome, and
 the repetitions vary tie-breaking alone. The point estimates establish neither
 statistical significance nor causality. The functional role of attention heads remains open.
 
-\section{Independent validation plan}
-Preregister scorers, candidate IDs, metrics and baselines before revealing AutoFormer
-\cite{autoformer} outcomes. Use HAT \cite{hat} for a separate replication.
-For a 15M--30M causal follow-up, train matched wide-first, narrow-first and random
-FFN permutations from scratch with paired seeds. Fix the width multiset, head counts,
-depth, embeddings and training budget. Compare paired held-out PPL and test scale-only
-and depth-only scoring ablations.
+\newpage
+\section{Independent validation and causal study}
+We froze the seven scoring rules, candidate eligibility, and evaluation
+endpoints in preregistration commit
+\texttt{c5c0381e49be578c69c6bff5937057e98cdf91dd} \cite{repo}.
+We also verified equal parameter counts and computed the proxy rankings for
+three matched 16.99M-parameter decoder architectures. They share the same
+FFN-width multiset and differ only in the ordering of FFN widths. Original NSC and Scale-only
+tie all three. Joint ranks narrow-first highest, while Main, Exponential, SNDA,
+and Depth-only rank wide-first highest.
+
+The frozen cross-benchmark protocol pairs AutoFormer architectures with ImageNet
+validation accuracy \cite{autoformer} and HAT architectures with test BLEU
+\cite{hat}. For each benchmark, it seals the architecture manifest and proxy
+scores before the label join, then reports global and parameter-controlled rank
+agreement. The WikiText-2 protocol specifies nine from-scratch runs across
+wide-first, narrow-first, and random FFN orders and paired seeds 42, 43, and 44.
+Each seed shares data order, optimizer settings, and token budget across orders.
+The endpoints are paired validation and test perplexity differences. Cross-benchmark
+rank agreement and the causal effect of FFN ordering remain to be measured.
 
 \begin{thebibliography}{9}
 \setlength{\itemsep}{1pt}

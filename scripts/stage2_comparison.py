@@ -14,7 +14,12 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "course/nsc-starter"))
 import evaluate as evaluator  # noqa: E402
 
-from cs5491_nsc import scale_normalized_config, score_config  # noqa: E402
+from cs5491_nsc import (  # noqa: E402
+    layer_specs_from_config,
+    scale_normalized_config,
+    score_config,
+)
+from cs5491_nsc.student_score import depth_only_score, scale_only_score  # noqa: E402
 
 SETTINGS = {
     "main(beta=-100)": {"beta": -100},
@@ -31,7 +36,7 @@ NOTICE = (
 
 
 def evaluate_split(split):
-    """Evaluate all five frozen methods on one course split.
+    """Evaluate all seven frozen methods on one course split.
 
     Use -valid_ppl on development and -test_ppl on final. Controlled pairs
     share d_model and satisfy min(total_i, total_j) / max(total_i, total_j)
@@ -71,6 +76,12 @@ def evaluate_split(split):
     for name, kwargs in SETTINGS.items():
         functions[name] = lambda config, kwargs=kwargs: score_config(config, **kwargs)
     functions[STAGE2] = scale_normalized_config
+    functions["Scale-only"] = lambda config: scale_only_score(
+        layer_specs_from_config(config)
+    )
+    functions["Depth-only"] = lambda config: depth_only_score(
+        layer_specs_from_config(config)
+    )
     scores = {
         name: [evaluator.canonical(fn(configs[key])) for key in keys]
         for name, fn in functions.items()
@@ -155,7 +166,7 @@ def render(payload):
         exploratory validation notice.
     """
     lines = [
-        "# Stage 2 独立对比 / Independent comparison",
+        "# Stage 2 comparison and ablations",
         "",
         "复现：`python scripts/stage2_comparison.py`。Stage 1 beta 固定取自 `docs/selected-settings.md`，本脚本不调参。",
         "",
@@ -217,6 +228,10 @@ def main() -> None:
             "notice": NOTICE,
             "settings": SETTINGS,
             "stage2": "sum_l (A_l + F_l)/sqrt(l); s(m,n)=1/sqrt(max(m,n)); l starts at 1",
+            "ablations": {
+                "Scale-only": "matrix-local scale and additive aggregation",
+                "Depth-only": "fixed s=0.02 and inverse square root depth weighting",
+            },
             "command": "python scripts/stage2_comparison.py",
             "data_sha256": {
                 p.name: hashlib.sha256(p.read_bytes()).hexdigest()

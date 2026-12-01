@@ -820,6 +820,28 @@ def scale_normalized_score(layers: Sequence[TransformerLayerSpec]) -> float:
     Raises:
         ValueError: A dimension or head count is invalid or the total is nonfinite.
     """
+    return _critical_scale_score(layers, depth_decay=True)
+
+
+def scale_only_score(layers: Sequence[TransformerLayerSpec]) -> float:
+    """Sum matrix-local MP capacities over validated layer specs in model order."""
+    return _critical_scale_score(layers, depth_decay=False)
+
+
+def depth_only_score(layers: Sequence[TransformerLayerSpec]) -> float:
+    """Sum fixed-scale layer capacities divided by the square root of layer depth."""
+    total = 0.0
+    for depth, layer in enumerate(layers, start=1):
+        attention, ffn, _ = layer_capacities(layer)
+        total += (attention + ffn) / math.sqrt(depth)
+    if not math.isfinite(total):
+        raise ValueError("score must be finite")
+    return total
+
+
+def _critical_scale_score(
+    layers: Sequence[TransformerLayerSpec], *, depth_decay: bool
+) -> float:
     total = 0.0
     for depth, layer in enumerate(layers, start=1):
         d = _validate_positive_int(layer.hidden_width, "hidden_width")
@@ -832,7 +854,7 @@ def scale_normalized_score(layers: Sequence[TransformerLayerSpec]) -> float:
         attention += psi_mp(d, d, 1 / math.sqrt(d))
         # Up and down FFN projections share capacity by transpose symmetry.
         ffn_capacity = 2 * psi_mp(d, ffn, 1 / math.sqrt(max(d, ffn)))
-        total += (attention + ffn_capacity) / math.sqrt(depth)
+        total += (attention + ffn_capacity) / (math.sqrt(depth) if depth_decay else 1)
     if not math.isfinite(total):
         raise ValueError("score must be finite")
     return total

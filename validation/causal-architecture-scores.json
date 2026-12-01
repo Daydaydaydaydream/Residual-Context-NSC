@@ -1,0 +1,133 @@
+{
+  "width_orders": {
+    "wide-first": [
+      2048,
+      2048,
+      2048,
+      1024,
+      1024,
+      1024
+    ],
+    "narrow-first": [
+      1024,
+      1024,
+      1024,
+      2048,
+      2048,
+      2048
+    ],
+    "random": [
+      1024,
+      2048,
+      2048,
+      1024,
+      1024,
+      2048
+    ]
+  },
+  "parameter_counts": {
+    "wide-first": 16987392,
+    "narrow-first": 16987392,
+    "random": 16987392
+  },
+  "predicted_scores": {
+    "wide-first": {
+      "Original NSC": 3379.38816343,
+      "Main (-100)": 1860.03663602,
+      "Exponential (-100)": 1733.76372024,
+      "Joint (-1)": 3014.47526711,
+      "Stage 2 SNDA": 5481.79423672,
+      "Scale-only": 9023.05328766,
+      "Depth-only": 2139.88177809
+    },
+    "narrow-first": {
+      "Original NSC": 3379.38816343,
+      "Main (-100)": 1723.64363382,
+      "Exponential (-100)": 1551.03190652,
+      "Joint (-1)": 3071.8762144,
+      "Stage 2 SNDA": 5465.93327173,
+      "Scale-only": 9023.05328766,
+      "Depth-only": 1960.35121169
+    },
+    "random": {
+      "Original NSC": 3379.38816343,
+      "Main (-100)": 1736.82587043,
+      "Exponential (-100)": 1558.88191086,
+      "Joint (-1)": 3045.78034862,
+      "Stage 2 SNDA": 5471.69111293,
+      "Scale-only": 9023.05328766,
+      "Depth-only": 2025.52432645
+    }
+  },
+  "predicted_rankings": {
+    "Original NSC": [
+      [
+        "wide-first",
+        "narrow-first",
+        "random"
+      ]
+    ],
+    "Main (-100)": [
+      [
+        "wide-first"
+      ],
+      [
+        "random"
+      ],
+      [
+        "narrow-first"
+      ]
+    ],
+    "Exponential (-100)": [
+      [
+        "wide-first"
+      ],
+      [
+        "random"
+      ],
+      [
+        "narrow-first"
+      ]
+    ],
+    "Joint (-1)": [
+      [
+        "narrow-first"
+      ],
+      [
+        "random"
+      ],
+      [
+        "wide-first"
+      ]
+    ],
+    "Stage 2 SNDA": [
+      [
+        "wide-first"
+      ],
+      [
+        "random"
+      ],
+      [
+        "narrow-first"
+      ]
+    ],
+    "Scale-only": [
+      [
+        "wide-first",
+        "narrow-first",
+        "random"
+      ]
+    ],
+    "Depth-only": [
+      [
+        "wide-first"
+      ],
+      [
+        "random"
+      ],
+      [
+        "narrow-first"
+      ]
+    ]
+  }
+}
