@@ -1,3 +1,6 @@
+"""Build the optional proposal PDF using user-supplied Times New Roman fonts."""
+
+import argparse
 import hashlib
 import json
 import re
@@ -25,12 +28,12 @@ from reportlab.platypus import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-fonts = Path("/System/Library/Fonts/Supplemental")
-for name, file in [
-    ("TNR", "Times New Roman.ttf"),
-    ("TNR-Bold", "Times New Roman Bold.ttf"),
-]:
-    pdfmetrics.registerFont(TTFont(name, str(fonts / file)))
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--regular-font", required=True, type=Path)
+parser.add_argument("--bold-font", required=True, type=Path)
+args = parser.parse_args()
+for name, font in (("TNR", args.regular_font), ("TNR-Bold", args.bold_font)):
+    pdfmetrics.registerFont(TTFont(name, str(font)))
 pdfmetrics.registerFontFamily(
     "TNR", normal="TNR", bold="TNR-Bold", italic="TNR", boldItalic="TNR-Bold"
 )

@@ -32,6 +32,18 @@ from .student_score import (
 
 
 def _selected_float(name: str, default: float) -> float:
+    """Read a finite float from an environment variable.
+
+    Args:
+        name: Environment variable name.
+        default: Value returned if unset or blank.
+
+    Returns:
+        Parsed float or the default.
+
+    Raises:
+        ValueError: The variable is nonnumeric or nonfinite.
+    """
     raw = os.environ.get(name, "").strip()
     if not raw:
         return default
@@ -45,6 +57,19 @@ def _selected_float(name: str, default: float) -> float:
 
 
 def _selected_choice(name: str, default: str, choices: tuple[str, ...]) -> str:
+    """Read a supported string from an environment variable.
+
+    Args:
+        name: Environment variable name.
+        default: Value returned if unset or blank.
+        choices: Allowed normalized values.
+
+    Returns:
+        Lowercased, stripped selection or the default.
+
+    Raises:
+        ValueError: The normalized value is unsupported.
+    """
     raw = os.environ.get(name, "").strip().lower()
     if not raw:
         return default
@@ -54,22 +79,54 @@ def _selected_choice(name: str, default: str, choices: tuple[str, ...]) -> str:
 
 
 def selected_beta() -> float:
-    """Return NSC_BETA or the provisional project default."""
+    """Read the starter context strength from NSC_BETA.
+
+    Returns:
+        Finite signed beta, or DEFAULT_BETA when unset or blank.
+
+    Raises:
+        ValueError: NSC_BETA is present and invalid.
+    """
     return _selected_float("NSC_BETA", DEFAULT_BETA)
 
 
 def selected_form() -> str:
-    """Return NSC_FORM or the main signed-rational form."""
+    """Read the starter weight family from NSC_FORM.
+
+    Returns:
+        "signed" or "exponential". Defaults to "signed".
+
+    Raises:
+        ValueError: NSC_FORM is present and unsupported.
+    """
     return _selected_choice("NSC_FORM", "signed", WEIGHT_FORMS)
 
 
 def selected_scope() -> str:
-    """Return NSC_SCOPE or the main FFN-only scope."""
+    """Read the starter weight scope from NSC_SCOPE.
+
+    Returns:
+        "ffn" or "joint". Defaults to "ffn".
+
+    Raises:
+        ValueError: NSC_SCOPE is present and unsupported.
+    """
     return _selected_choice("NSC_SCOPE", "ffn", WEIGHT_SCOPES)
 
 
 def score(config: Mapping[str, Any]) -> float:
-    """Signed layer-order score; larger values predict better quality."""
+    """Score an architecture through the course evaluator interface.
+
+    Args:
+        config: Starter mapping with d_model, n_layer, n_head, and d_inner.
+
+    Returns:
+        Stage 1 score using NSC_BETA, NSC_FORM, and NSC_SCOPE. Higher scores predict
+        lower PPL.
+
+    Raises:
+        ValueError: The configuration or an environment setting is invalid.
+    """
     return score_config(
         config,
         beta=selected_beta(),
@@ -79,5 +136,15 @@ def score(config: Mapping[str, Any]) -> float:
 
 
 def ablation(config: Mapping[str, Any]) -> float:
-    """Disable the mechanism: beta = 0, the original additive NSC."""
+    """Score the course additive NSC ablation.
+
+    Args:
+        config: Starter mapping with d_model, n_layer, n_head, and d_inner.
+
+    Returns:
+        Sum of A_l + F_l at beta = 0, independent of environment settings.
+
+    Raises:
+        ValueError: The configuration is invalid.
+    """
     return ablation_config(config)

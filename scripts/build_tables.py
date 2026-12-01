@@ -183,11 +183,12 @@ def pool_table(runs: dict[str, dict]) -> str:
     return "\n".join(lines)
 
 
-def write_beta_curve(path: Path) -> bool:
+def write_beta_curve(path: Path, sweep_csv: Path = SWEEP_CSV) -> bool:
     """Export the sweep as plotting input, sorted by |beta| within a setting."""
-    if not SWEEP_CSV.is_file():
+    if not sweep_csv.is_file():
         return False
-    rows = list(csv.DictReader(SWEEP_CSV.open(encoding="utf-8")))
+    with sweep_csv.open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
     rows.sort(key=lambda row: (row["setting"], abs(float(row["beta"]))))
     with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
@@ -222,7 +223,13 @@ def write_beta_curve(path: Path) -> bool:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument(
+        "--sweep-csv", type=Path, help="use this beta sweep instead of the archive"
+    )
     args = parser.parse_args()
+    sweep_csv = args.sweep_csv or SWEEP_CSV
+    if args.sweep_csv is not None and not sweep_csv.is_file():
+        parser.error(f"sweep CSV does not exist: {sweep_csv}")
 
     evaluate = load_evaluator()
     runs: dict[str, dict] = {}
@@ -290,7 +297,12 @@ def main() -> int:
     (output_dir / "tables.json").write_text(
         json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8"
     )
-    wrote_curve = write_beta_curve(output_dir / "beta-curve.csv")
+    wrote_curve = write_beta_curve(output_dir / "beta-curve.csv", sweep_csv)
+    sweep_display = (
+        sweep_csv.relative_to(REPO_ROOT)
+        if sweep_csv.is_relative_to(REPO_ROOT)
+        else sweep_csv
+    )
 
     files = ["ranking.md", "budget.md", "tables.json", "README.md"]
     if wrote_curve:
@@ -327,7 +339,7 @@ def main() -> int:
         "- 200 次重复只用于打散评分并列和构造均匀随机参照，"
         "不是训练种子标准差。\n"
         "- `beta-curve.csv` 是图 1（rho / tau-b 随 |beta| 变化）的绘图输入，"
-        "取自 `results/beta-sweep/beta_sweep.csv`。\n"
+        f"取自 `{sweep_display.as_posix()}`。\n"
         "- 图 1 本身由 `python scripts/make_figures.py` 从 `beta-curve.csv` 画出，"
         "需要 matplotlib；输出 `fig1-rho-vs-beta.png`。\n",
         encoding="utf-8",

@@ -1,3 +1,4 @@
-# Editable install with the development extras (pytest, ruff).
-# The core project itself only needs NumPy and SciPy.
--e ".[dev]"
+# Runtime dependencies (NumPy and SciPy) come from pyproject.toml.
+-e .
+pytest>=7.4
+matplotlib>=3.7
