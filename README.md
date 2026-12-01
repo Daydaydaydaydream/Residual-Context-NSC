@@ -1,5 +1,57 @@
 # Residual-Context NSC
 
+## Quick Start for TAs / One-Command Reproduction
+
+Run these steps from the repository root with **Python 3.11**. The workflow uses the checked-in course data and runs on CPU. Package installation needs access to PyPI or a package mirror. Reproduction runs offline and uses no Makefile, Git executable, or system fonts.
+
+**1. Create a virtual environment and install the requirements.**
+
+Linux / macOS:
+
+```bash
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+Windows (PowerShell, using the virtual environment directly):
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+**2. Run the full workflow.**
+
+```bash
+python scripts/reproduce_all.py
+```
+
+On Windows PowerShell, run `.\.venv\Scripts\python.exe scripts/reproduce_all.py`. The runner executes the checks in sequence and exits nonzero at the first failure.
+
+**3. Check the summary and generated files.**
+
+Measured on macOS arm64 with **Python 3.11.15**, NumPy 2.4.6, SciPy 1.17.1, Matplotlib 3.11.2 and pytest 9.0.3. The run took **19.92 s** with a fresh Matplotlib font cache and **10.79 s** with the cache already built, excluding installation.
+
+```text
+165 passed
+PASS: wide-first > narrow-first > uniform-narrow
+Reproduction complete in 19.92 s (Python 3.11.15).
+Method         Split   Spearman rho  Controlled tau_b  50M Top-1 regret (PPL)
+Stage 1 main   dev         0.972817          0.666667  -
+Stage 1 main   final       0.973381          0.372973  2.5887
+Stage 2 SNDA   dev         0.975266          0.633333  -
+Stage 2 SNDA   final       0.977978          0.394595  1.3291
+```
+
+Compare the summary with the values above and list the output files with `ls work/repro/{beta-sweep,stage1-dev,stage2}` (Linux / macOS) or `Get-ChildItem work/repro/beta-sweep,work/repro/stage1-dev,work/repro/stage2` (PowerShell). Key outputs are under `work/repro/`:
+
+- `beta-sweep/beta_sweep.{csv,md,json}` records the development grid search.
+- `stage1-dev/{ranking.md,budget.md,tables.json,beta-curve.csv,fig1-rho-vs-beta.png}` contains the Stage 1 development tables and a plot regenerated from the new sweep.
+- `stage2/stage2-comparison.{md,json}` contains both splits and all five methods, including the frozen Stage 1 results on the final split.
+
+The clean virtual environment was created locally. The package index did not provide the build dependency `setuptools>=68`, so the measured run used locally available dependencies.
+
 **面向 Transformer 架构排序的残差上下文神经谱容量研究**
 
 CS5491 课程组项目：研究 Neural Spectral Capacity（NSC）能否通过引入 Transformer 残差路径中的层序信息，改进架构排序与固定资源预算下的架构选择。
@@ -11,22 +63,6 @@ CS5491 课程组项目：研究 Neural Spectral Capacity（NSC）能否通过引
 ## Reproducing the Final Report
 
 The [final Word report](docs/report/final-report-with-stage2.docx) uses the archived course benchmark in `course/nsc-starter/data/`. Run all commands from the repository root. Scoring, evaluation, and plotting run on CPU with no model training or data downloads.
-
-### Clean-machine setup
-
-Clone [Residual-Context NSC](https://github.com/Daydaydaydaydream/Residual-Context-NSC) and use Python 3.12. The commands below use Bash or Zsh. For virtual environment activation on Windows PowerShell, use `.\.venv\Scripts\Activate.ps1`.
-
-```bash
-python3.12 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-```
-
-| Command | Running time | Expected output |
-|---|---:|---|
-| `python3.12 -m venv .venv` | 1.09 s | Creates an isolated Python 3.12 environment with pip. |
-| `source .venv/bin/activate` | <0.01 s | `python` and `pip` resolve inside `.venv/`. |
-| `pip install -r requirements.txt` | 0.62 s to the package-index failure on the verification machine. Successful install time is unmeasured. | With access to PyPI or a configured mirror, installs the editable project, NumPy, SciPy, pytest, Ruff, and Matplotlib. |
 
 ### Commands, running times, and expected outputs
 
@@ -213,10 +249,12 @@ assert ablation_config(config) == baseline
 
 ## 开发规范
 
-- `make lint` 与 `make format` 使用 Ruff。`course/nsc-starter/` 为逐字归档的课程材料，已在配置中排除，不参与检查与格式化。
+- 开发工具通过 `python -m pip install -e ".[dev]"` 或 `make install` 安装。 `make lint` 与 `make format` 使用 Ruff。`course/nsc-starter/` 为逐字归档的课程材料，已在配置中排除，不参与检查与格式化。
 - 提交前安装 pre-commit 钩子：`python -m pip install pre-commit && pre-commit install`。
 - `src/cs5491_nsc/nsc_utils.py` 为上游 vendored 实现，修改前先确认是否应在上游仓库进行。
 - CI（`.github/workflows/ci.yml`）在 Python 3.10 与 3.12 上运行 lint、测试与 starter 自检。
+
+The optional proposal PDF builder `scripts/build_proposal.py` uses `pdfplumber`, `pypdf`, and `reportlab`, and takes explicit Times New Roman file paths via `--regular-font` and `--bold-font`. The separate supplementary analysis command uses Git to record the current commit.
 
 ## Git 协作规范
 

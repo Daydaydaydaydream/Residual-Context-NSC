@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import sys
@@ -199,13 +200,17 @@ def render(payload):
 def main() -> None:
     """Write the Stage 2 JSON and Markdown comparison and print the Markdown.
 
-    Writes both files under results/tables using fixed settings for both splits.
+    Writes both files to --output-dir (results/tables by default) using fixed
+    settings for both splits.
     The JSON records data and source hashes. The Stage 2 score is
     sum_l (A_l + F_l) / sqrt(l), using the matrix-local MP scale.
 
     Returns:
         None. The files and standard output carry the results.
     """
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "results/tables")
+    args = parser.parse_args()
     data = ROOT / "course/nsc-starter/data"
     payload = {
         "meta": {
@@ -231,7 +236,7 @@ def main() -> None:
         },
         "splits": {split: evaluate_split(split) for split in ("development", "final")},
     }
-    output = ROOT / "results/tables"
+    output = args.output_dir
     output.mkdir(parents=True, exist_ok=True)
     (output / "stage2-comparison.json").write_text(
         json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8"
