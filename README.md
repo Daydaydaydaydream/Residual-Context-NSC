@@ -62,7 +62,20 @@ CS5491 课程组项目：研究 Neural Spectral Capacity（NSC）能否通过引
 
 ## Reproducing the Final Report
 
-The [final Word report](docs/report/final-report-with-stage2.docx) uses the archived course benchmark in `course/nsc-starter/data/`. Run all commands from the repository root. Scoring, evaluation, and plotting run on CPU with no model training or data downloads.
+The [final report (PDF)](docs/report/final-report-with-stage2.pdf) uses the archived course benchmark in `course/nsc-starter/data/`. Run all commands from the repository root. Scoring, evaluation, and plotting run on CPU with no model training or data downloads.
+
+### Build the report from LaTeX
+
+The [LaTeX source](docs/report/final_report.tex) embeds the vector
+[Figure 1](docs/report/figure1.pdf). With pdfLaTeX and the NewTX, microtype, and titlesec packages installed,
+run from the repository root:
+
+```sh
+python scripts/make_figures.py --output docs/report/figure1.pdf
+cd docs/report
+pdflatex -halt-on-error -jobname=final-report-with-stage2 final_report.tex
+pdflatex -halt-on-error -jobname=final-report-with-stage2 final_report.tex
+```
 
 ### Commands, running times, and expected outputs
 

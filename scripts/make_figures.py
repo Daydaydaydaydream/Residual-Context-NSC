@@ -4,7 +4,7 @@
 Input is ``results/tables/beta-curve.csv`` (exported by ``scripts/build_tables.py``
 from the archived sweep). The negative branch is drawn solid and the positive
 branch dashed, because the signed weight is not symmetric in beta: the selected
-values all sit on the negative side.
+values all sit on the negative side. Both panels show the full observed range.
 
 matplotlib is not part of the scoring environment, so this script is optional and
 prints a hint when the import fails.
@@ -12,7 +12,7 @@ prints a hint when the import fails.
 Usage (repository root):
 
     python scripts/make_figures.py
-    python scripts/make_figures.py --output results/tables/fig1-rho-vs-beta.png
+    python scripts/make_figures.py --output docs/report/figure1.pdf
 """
 
 from __future__ import annotations
@@ -53,60 +53,73 @@ def draw(series: dict, output: Path) -> None:
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    baseline = series[("main", 0.0)]
-    fig, (ax_rho, ax_tau) = plt.subplots(1, 2, figsize=(9.6, 3.8))
-    zero = TICKS.index("0")
+    style = {
+        "font.family": "serif",
+        "font.serif": ["Times New Roman", "STIXGeneral", "DejaVu Serif"],
+        "mathtext.fontset": "stix",
+        "pdf.fonttype": 42,
+    }
+    with plt.rc_context(style):
+        baseline = series[("main", 0.0)]
+        fig, (ax_rho, ax_tau) = plt.subplots(1, 2, figsize=(9.6, 3.35))
+        zero = TICKS.index("0")
 
-    for setting, style in SETTINGS.items():
-        for axis, column in ((ax_rho, 0), (ax_tau, 1)):
-            axis.plot(
-                zero,
-                baseline[column],
-                marker=style["marker"],
-                color="0.25",
-                markersize=6,
-                zorder=5,
-            )
-            for betas, linestyle, width, size, alpha in (
-                (NEGATIVE, "-", 1.5, 5, 1.0),
-                (POSITIVE, "--", 1.0, 4, 0.75),
-            ):
-                xs = [zero]
-                ys = [baseline[column]]
-                for beta in betas:
-                    xs.append(TICKS.index(f"{abs(beta):g}"))
-                    ys.append(series[(setting, beta)][column])
+        for setting, style in SETTINGS.items():
+            for axis, column in ((ax_rho, 0), (ax_tau, 1)):
                 axis.plot(
-                    xs,
-                    ys,
-                    color=style["color"],
+                    zero,
+                    baseline[column],
                     marker=style["marker"],
-                    linestyle=linestyle,
-                    linewidth=width,
-                    markersize=size,
-                    alpha=alpha,
-                    label=style["label"] if betas is NEGATIVE else None,
+                    color="0.25",
+                    markersize=6,
+                    zorder=5,
                 )
+                for betas, linestyle, width, size, alpha in (
+                    (NEGATIVE, "-", 1.5, 5, 1.0),
+                    (POSITIVE, "--", 1.0, 4, 0.75),
+                ):
+                    xs = [zero]
+                    ys = [baseline[column]]
+                    for beta in betas:
+                        xs.append(TICKS.index(f"{abs(beta):g}"))
+                        ys.append(series[(setting, beta)][column])
+                    axis.plot(
+                        xs,
+                        ys,
+                        color=style["color"],
+                        marker=style["marker"],
+                        linestyle=linestyle,
+                        linewidth=width,
+                        markersize=size,
+                        alpha=alpha,
+                        label=style["label"] if betas is NEGATIVE else None,
+                    )
 
-    for axis, baseline_value in ((ax_rho, baseline[0]), (ax_tau, baseline[1])):
-        axis.axhline(baseline_value, linestyle=":", linewidth=1.2, color="0.35")
-        axis.annotate(
-            "original NSC", (zero + 0.05, baseline_value), fontsize=7, color="0.35"
-        )
-        axis.set_xticks(range(len(TICKS)))
-        axis.set_xticklabels(TICKS)
-        axis.set_xlabel("|β|   (solid: β < 0, dashed: β > 0)", fontsize=8.5)
-        axis.grid(alpha=0.25, linewidth=0.6)
-        axis.tick_params(labelsize=8)
+        for axis, baseline_value in zip((ax_rho, ax_tau), baseline):
+            axis.axhline(
+                baseline_value,
+                linestyle=":",
+                linewidth=1.2,
+                color="0.35",
+                label="Original NSC",
+            )
+            for spine in ("top", "right"):
+                axis.spines[spine].set_visible(False)
+            axis.set_xticks(range(len(TICKS)), TICKS)
+            axis.set_xlabel(
+                r"$|\beta|$ (solid: $\beta<0$, dashed: $\beta>0$)", fontsize=11
+            )
+            axis.set_axisbelow(True)
+            axis.grid(color="#a0a0a0", linestyle="--", linewidth=0.6, alpha=0.3)
+            axis.tick_params(labelsize=10)
 
-    ax_rho.set_title("Spearman ρ against negative validation PPL", fontsize=9.5)
-    ax_tau.set_title("Kendall τ_b (all pairs)", fontsize=9.5)
-    ax_rho.set_ylabel("Spearman ρ", fontsize=9)
-    ax_tau.set_ylabel("Kendall τ_b", fontsize=9)
-    ax_rho.legend(fontsize=7.5, frameon=False, loc="lower left")
-    fig.tight_layout()
-    output.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output, dpi=170)
+        ax_rho.set_title(r"Spearman $\rho$", fontsize=13)
+        ax_tau.set_title(r"Kendall $\tau_b$ (all pairs)", fontsize=13)
+        ax_rho.legend(fontsize=9, frameon=False, loc="lower left")
+        fig.tight_layout()
+        output.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(output, dpi=300)
+        plt.close(fig)
 
 
 def main() -> int:
@@ -126,7 +139,10 @@ def main() -> int:
 
     series = load_curve(args.curve)
     draw(series, args.output)
-    print(f"wrote {args.output.relative_to(REPO_ROOT)}")
+    output = args.output.resolve()
+    if output.is_relative_to(REPO_ROOT):
+        output = output.relative_to(REPO_ROOT)
+    print(f"wrote {output}")
     return 0
 
 

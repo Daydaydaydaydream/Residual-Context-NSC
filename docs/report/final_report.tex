@@ -1,0 +1,235 @@
+% Compile twice with pdfLaTeX. XeTeX supports the offline build as well.
+\IfFileExists{size12.clo}{\documentclass[12pt,a4paper]{article}}%
+  {\documentclass[11pt,a4paper]{article}}
+\usepackage[margin=0.8in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,graphicx}
+\ifdefined\XeTeXversion
+  \usepackage{fontspec}
+  \setmainfont{Times New Roman}
+  \DeclareMathSizes{12}{10.95}{8}{6}
+\else
+  \usepackage[T1]{fontenc}
+  \usepackage{newtxtext,newtxmath}
+\fi
+\IfFileExists{microtype.sty}{\usepackage{microtype}}{}
+\usepackage[hidelinks]{hyperref}
+\urlstyle{same}
+
+\makeatletter
+\renewcommand{\normalsize}{%
+  \@setfontsize\normalsize{12pt}{14pt}%
+  \abovedisplayskip=6pt plus 2pt minus 2pt
+  \belowdisplayskip=\abovedisplayskip
+  \abovedisplayshortskip=4pt
+  \belowdisplayshortskip=5pt
+  \let\@listi\@listI
+}
+\IfFileExists{titlesec.sty}{%
+  \usepackage{titlesec}
+  \titleformat*{\section}{\normalfont\normalsize\bfseries}
+  \titleformat*{\subsection}{\normalfont\normalsize\bfseries}
+  \titlespacing*{\section}{0pt}{8pt plus 2pt minus 1pt}{3pt}
+  \titlespacing*{\subsection}{0pt}{6pt plus 1pt minus 1pt}{2pt}
+}{%
+  \renewcommand{\section}{\@startsection{section}{1}{0pt}%
+    {8pt plus 2pt minus 1pt}{3pt}{\normalfont\normalsize\bfseries}}
+  \renewcommand{\subsection}{\@startsection{subsection}{2}{0pt}%
+    {6pt plus 1pt minus 1pt}{2pt}{\normalfont\normalsize\bfseries}}
+}
+\makeatother
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\setlength{\abovecaptionskip}{4pt}
+\setlength{\belowcaptionskip}{3pt}
+\setlength{\floatsep}{7pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+\clubpenalty=10000
+\widowpenalty=10000
+\raggedbottom
+
+\hypersetup{
+  pdftitle={Layer Order and Scale Normalization in Neural Spectral Capacity},
+  pdfauthor={Jingzhe Feng, Jin Xing, Zheng Zhang}
+}
+
+\begin{document}
+\normalsize
+\noindent\rule{\linewidth}{1.5pt}\par
+\begingroup
+  \centering
+  \setlength{\parskip}{3pt}
+  {\bfseries Layer Order and Scale Normalization in Neural Spectral Capacity\par}
+  CS5491 2026/27 Semester A\par
+  Jingzhe Feng (72655564), Jin Xing (72655700), Zheng Zhang (72655392)\par
+\endgroup
+\noindent\rule{\linewidth}{0.6pt}\par
+
+
+\section{Motivation}
+Neural architecture search uses inexpensive proxies to screen candidates before training.
+Neural Spectral Capacity (NSC) \cite{nsc} estimates capacity from weight matrix dimensions
+and adds the contributions across layers. This sum is invariant to the order of a fixed set
+of blocks. We ask whether a layer-order score improves performance ranking and budgeted
+selection, particularly when candidates have similar parameter counts.
+
+\section{Method and evaluation}
+\subsection{Stage 1 signed FFN context}
+At layer \(l\), head count \(H_l\) and head width \(h_l\) satisfy \(H_l h_l=d\), the hidden width.
+For FFN width \(f_l\), the starter uses \(s=0.02\) and Marchenko--Pastur (MP) spectral capacity:
+\[
+ A_l=3H_l\psi_{\text{MP}}(d,h_l,s)+\psi_{\text{MP}}(d,d,s),
+ \qquad F_l=2\psi_{\text{MP}}(d,f_l,s).
+\]
+Additive NSC sums \(A_l+F_l\). The main variant sums \(A_l+w(Q_l;\beta)F_l\) using
+\[
+ \begin{aligned}
+ q_l &= \frac{d f_l s^4}{2}, \\[3pt]
+ Q_l &= \sum_{j<l} q_j, \\[3pt]
+ w(Q_l;\beta) &= 1+\frac{\beta Q_l}{1+|\beta|Q_l}.
+ \end{aligned}
+\]
+Negative \(\beta\) damps later FFN terms, positive \(\beta\) amplifies them, and
+\(\beta=0\) recovers NSC. The first layer has \(Q_l=0\) and unit weight. Joint
+weighting applies the same weight to \(A_l+F_l\). The exponential control replaces
+the rational weight by \(\exp(-|\beta|Q_l)\) for \(\beta<0\) and
+\(2-\exp(-|\beta|Q_l)\) for \(\beta>0\), with \(w=1\) at \(\beta=0\).
+The load proxy is motivated by an unnormalized ReLU branch with Gaussian weights
+and isotropic inputs. For these archived post-layer-normalized models it represents
+structure. Since \(s^4=1.6\times10^{-7}\), \(Q_l\) can be small, so the grid includes
+\(|\beta|\in\{100,1000\}\) to bring \(|\beta|Q_l\) into the effective range.
+
+Swapping FFN widths \([256,512]\) at \(d=128\) and \(H_l=4\) leaves NSC at 121.820170.
+The main score distinguishes the two orders and reverses its preference when \(\beta\)
+changes sign. Its additive ablation matches NSC on all 200 configurations.
+
+\subsection{Benchmark and selection protocol}
+The archive contains 200 decoder configurations from LiteTransformerSearch \cite{lts},
+split evenly between development and final evaluation. We rank against negative
+validation perplexity (PPL) on development and negative test PPL on final. We maximize
+development Spearman \(\rho\) over \(\{0,\allowbreak\pm0.1,\allowbreak\pm1,\allowbreak\pm10,\allowbreak\pm100,\allowbreak\pm1000\}\), breaking
+ties by smaller \(|\beta|\), then by the negative sign. The frozen values are \(-100\)
+for main and exponential and \(-1\) for joint.
+
+We report global Spearman \(\rho\), global Kendall \(\tau_b\), and controlled Kendall
+\(\tau_b\) for pairs of equal hidden width with a total parameter ratio of at least
+0.90 (smaller to larger). There are 180 development and 185 final controlled pairs.
+For Top-1 and Top-3 under 10M, 20M, 30M and 50M caps, absolute regret is the best
+selected PPL minus the best feasible PPL, averaged over 200 seeded tie-breaks.
+
+\clearpage
+\section{Results}
+\begin{table}[!hb]
+  \centering
+  \caption{Rank correlations and final 50M Top-1 absolute regret. D and F denote
+    development and final. HP counts grid-searched hyperparameters. Bold marks the
+    highest correlations and lowest regret.}
+  \label{tab:ranking}
+  \setlength{\tabcolsep}{4pt}
+  \renewcommand{\arraystretch}{1.12}
+  \begin{tabular}{@{}lrrrrrrrr@{}}
+    \toprule
+    & & \multicolumn{2}{c}{Spearman \(\rho\)}
+      & \multicolumn{2}{c}{Global \(\tau_b\)}
+      & \multicolumn{2}{c}{Controlled \(\tau_b\)} & \\
+    \cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+    Method & HP & D & F & D & F & D & F & Regret \\
+    \midrule
+    Original NSC          & 0 & 0.9697 & 0.9659 & 0.8614 & 0.8432 & 0.6222 & 0.3297 & 1.3715 \\
+    Main (\(-100\))        & 1 & 0.9728 & 0.9734 & 0.8796 & 0.8699 & \textbf{0.6667} & 0.3730 & 2.5887 \\
+    Exponential (\(-100\)) & 1 & 0.9722 & 0.9735 & \textbf{0.8816} & \textbf{0.8764} & 0.6000 & 0.3838 & 2.5887 \\
+    Joint (\(-1\))         & 1 & 0.9702 & 0.9662 & 0.8634 & 0.8440 & 0.6333 & 0.3297 & 1.3715 \\
+    Stage 2 SNDA           & 0 & \textbf{0.9753} & \textbf{0.9780} & 0.8788 & 0.8752 & 0.6333 & \textbf{0.3946} & \textbf{1.3291} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Stage 1 main improves development \(\rho\) from 0.9697 to 0.9728 and final \(\rho\)
+from 0.9659 to 0.9734 (Table~\ref{tab:ranking}). On development, regret drops from
+1.9408 to zero at 10M Top-1 and from 0.5650 to zero at 20M Top-3. The parameter-count
+baseline also reaches zero in both settings. On final, main matches baseline in seven
+of eight budget settings and raises 50M Top-1 regret from 1.3715 to 2.5887.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{figure1.pdf}
+  \caption{Development Spearman \(\rho\) and global Kendall \(\tau_b\) versus
+    \(|\beta|\). Solid lines show negative \(\beta\) and dashed lines show positive \(\beta\).}
+  \label{fig:beta-sweep}
+\end{figure}
+
+Figure~\ref{fig:beta-sweep} shows limited sensitivity near \(\beta=0\). For
+negative \(\beta\), the main and exponential \(\rho\) curves peak at
+\(|\beta|=100\) within the sampled grid and fall at 1000. Strong joint damping
+degrades both ranking measures. The repository provides the grid, full budget
+tables and reproduction commands \cite{repo}.
+
+\section{Diagnostic error analysis and scale-normalized extension}
+\subsection{Diagnostic errors}
+\label{sec:diagnostic-errors}
+Stage 1 main inverts 58 of 185 final controlled pairs. At 50M it selects a
+16-layer model with PPL 28.8824, while the 14-layer pool optimum achieves
+26.2937. Three mechanisms could explain these errors. First, fixed variance lets
+the MP scale \(s^2M\) grow with the larger matrix dimension \(M\). Second,
+undiscounted attention can reward additional depth even when measured PPL worsens.
+Third, projection shape and multiplicity capture the number of heads but omit
+complementarity and redundancy among learned heads.
+
+\newpage
+\subsection{Stage 2 scale-normalized depth-aware NSC}
+We retain the projection groups and use a separate scale for each matrix.
+With \(M=\max(m,n)\) the unit spectral scale \(s^2M=1\) removes size-dependent scaling
+from the integrand while preserving rank and aspect ratio:
+\[
+ s_{\text{crit}}(m,n)=\frac{1}{\sqrt{\max(m,n)}},\qquad
+ S_{\text{SNDA}}=\sum_{l=1}^{L}\frac{A_l+F_l}{\sqrt{l}},
+\]
+where \(A_l\) and \(F_l\) now use \(s_{\text{crit}}(m,n)\) for each matrix.
+At large negative \(\beta\), the Stage 1 joint weight shrinks as \(Q_l\) grows
+and can over-penalize attention. The fixed inverse-square-root discount is a milder depth prior
+that curbs the excess reward for deep models identified in Section~\ref{sec:diagnostic-errors}.
+With identical attention in adjacent layers, placing the larger FFN capacity first
+increases the score by the capacity difference times the difference in depth weights.
+
+\subsection{Exploratory results and limits}
+Stage 2 reaches the highest Spearman \(\rho\) on development (0.9753) and
+final (0.9780), and improves final controlled \(\tau_b\) to 0.3946.
+It fixes eight of main's final inversions and introduces six, leaving 56.
+Final 50M Top-1 regret falls from 2.5887 to 1.3291. The other seven final
+budget settings and all eight development settings match main. Development controlled
+\(\tau_b\) falls from 0.6667 to 0.6333, and exponential retains the highest global
+\(\tau_b\) on both splits.
+
+We designed Stage 2 after inspecting final errors, so these results are exploratory.
+Controlled pairs share architectures and still differ in factors such as embedding
+configuration and depth. Each candidate has one archived trained outcome, and
+the repetitions vary tie-breaking alone. The point estimates establish neither
+statistical significance nor causality. The functional role of attention heads remains open.
+
+\section{Independent validation plan}
+Preregister scorers, candidate IDs, metrics and baselines before revealing AutoFormer
+\cite{autoformer} outcomes. Use HAT \cite{hat} for a separate replication.
+For a 15M--30M causal follow-up, train matched wide-first, narrow-first and random
+FFN permutations from scratch with paired seeds. Fix the width multiset, head counts,
+depth, embeddings and training budget. Compare paired held-out PPL and test scale-only
+and depth-only scoring ablations.
+
+\begin{thebibliography}{9}
+\setlength{\itemsep}{1pt}
+\setlength{\parsep}{0pt}
+\bibitem{nsc} C. Zhu, R. Zhao, and Z. Lu.
+  Neural Spectral Capacity: Measuring and Designing Architectures from Network Specification Alone.
+  NeurIPS, 2026. \href{https://arxiv.org/abs/2609.23087}{arXiv:2609.23087}.
+\bibitem{lts} M. Javaheripi et al.
+  LiteTransformerSearch: Training-free Neural Architecture Search for Efficient Language Models.
+  NeurIPS, 2022. \href{https://arxiv.org/abs/2203.02094}{arXiv:2203.02094}.
+\bibitem{autoformer} M. Chen et al.
+  AutoFormer: Searching Transformers for Visual Recognition.
+  ICCV, 2021. \href{https://arxiv.org/abs/2107.00651}{arXiv:2107.00651}.
+\bibitem{hat} H. Wang et al.
+  HAT: Hardware-Aware Transformers for Efficient Natural Language Processing.
+  ACL, 2020. \href{https://arxiv.org/abs/2005.14187}{arXiv:2005.14187}.
+\bibitem{repo} Residual-Context NSC. Course project repository and reproduction commands.\\
+  \url{https://github.com/Daydaydaydaydream/Residual-Context-NSC}
+\end{thebibliography}
+\end{document}
