@@ -71,7 +71,15 @@ _UNSET = object()
 
 @dataclass(frozen=True)
 class TransformerLayerSpec:
-    """The dimensions needed by the course's dense decoder score."""
+    """Describe the scored matrices in one dense decoder block.
+
+    Dimension constraints are checked when scoring or parsing a config.
+
+    Attributes:
+        hidden_width: Residual width d, a positive integer.
+        heads: Positive attention head count H, which must divide d.
+        ffn_width: Positive FFN width f_l.
+    """
 
     hidden_width: int
     heads: int
@@ -79,13 +87,37 @@ class TransformerLayerSpec:
 
 
 def _validate_positive_int(value: Any, name: str) -> int:
+    """Require a strictly positive integer, excluding bool.
+
+    Args:
+        value: Value to validate.
+        name: Field name used in errors.
+
+    Returns:
+        The validated integer.
+
+    Raises:
+        ValueError: The value is nonintegral, boolean or nonpositive.
+    """
     if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
         raise ValueError(f"{name} must be a positive integer")
     return value
 
 
 def _per_layer(value: Any, n_layer: int, name: str) -> list[int]:
-    """Expand an int or validate a per-layer sequence into length n_layer."""
+    """Normalize a scalar or sequence to one positive integer per layer.
+
+    Args:
+        value: Positive integer or a list or tuple of positive integers.
+        n_layer: Expected layer count.
+        name: Field name used in errors.
+
+    Returns:
+        List of length n_layer.
+
+    Raises:
+        ValueError: The type, element values or length are invalid.
+    """
     if isinstance(value, bool):
         raise ValueError(f"{name} must be an int or a list of positive ints")
     if isinstance(value, int):
@@ -99,11 +131,19 @@ def _per_layer(value: Any, n_layer: int, name: str) -> list[int]:
 
 
 def layer_specs_from_config(config: Mapping[str, Any]) -> list[TransformerLayerSpec]:
-    """Convert one archived starter configuration into layer specifications.
+    """Convert one starter config into ordered layer specifications.
 
-    This mirrors the starter's nsc.layers schema checks: d_model and n_layer are
-    positive integers, n_head and d_inner may be an int or a per-layer sequence
-    of length n_layer, and d_model must be divisible by each head count.
+    Args:
+        config: Starter mapping with d_model, n_layer, n_head, and d_inner. Width
+            and depth are positive integers. Head and inner widths may be scalar or
+            lists or tuples of length n_layer.
+
+    Returns:
+        A TransformerLayerSpec per layer, in model order.
+
+    Raises:
+        ValueError: A required field is missing, a dimension is invalid, or a head
+            count does not divide d_model.
     """
     if not isinstance(config, Mapping):
         raise ValueError("config must be a mapping")
@@ -125,6 +165,17 @@ def layer_specs_from_config(config: Mapping[str, Any]) -> list[TransformerLayerS
 
 
 def _validate_init_std(init_std: float) -> float:
+    """Coerce the initialization scale to a finite, non-negative float.
+
+    Args:
+        init_std: Scalar scale or float-convertible input.
+
+    Returns:
+        Validated scale.
+
+    Raises:
+        ValueError: Conversion fails or the scale is negative or nonfinite.
+    """
     try:
         value = float(init_std)
     except (TypeError, ValueError) as exc:
@@ -135,6 +186,17 @@ def _validate_init_std(init_std: float) -> float:
 
 
 def _validate_beta(beta: float) -> float:
+    """Coerce a signed context strength to a finite float.
+
+    Args:
+        beta: Scalar or float-convertible input.
+
+    Returns:
+        Validated context strength.
+
+    Raises:
+        ValueError: Conversion fails or the strength is nonfinite.
+    """
     try:
         value = float(beta)
     except (TypeError, ValueError) as exc:
@@ -145,6 +207,17 @@ def _validate_beta(beta: float) -> float:
 
 
 def _validate_load(prior_load: float) -> float:
+    """Coerce an FFN load to a finite, non-negative float.
+
+    Args:
+        prior_load: Scalar or float-convertible load.
+
+    Returns:
+        Validated load.
+
+    Raises:
+        ValueError: Conversion fails or the load is negative or nonfinite.
+    """
     try:
         value = float(prior_load)
     except (TypeError, ValueError) as exc:
@@ -155,12 +228,34 @@ def _validate_load(prior_load: float) -> float:
 
 
 def _validate_form(form: str) -> str:
+    """Check the selected context weight family.
+
+    Args:
+        form: Weight family, either "signed" (rational) or "exponential".
+
+    Returns:
+        The validated form.
+
+    Raises:
+        ValueError: The form is unsupported.
+    """
     if form not in WEIGHT_FORMS:
         raise ValueError(f"form must be one of {WEIGHT_FORMS}")
     return form
 
 
 def _validate_scope(scope: str) -> str:
+    """Check which layer capacities receive the context weight.
+
+    Args:
+        scope: Use "ffn" to weight F_l only or "joint" to weight A_l + F_l.
+
+    Returns:
+        The validated scope.
+
+    Raises:
+        ValueError: The scope is unsupported.
+    """
     if scope not in WEIGHT_SCOPES:
         raise ValueError(f"scope must be one of {WEIGHT_SCOPES}")
     return scope
@@ -169,10 +264,20 @@ def _validate_scope(scope: str) -> str:
 def ffn_residual_load(
     hidden_width: int, ffn_width: int, init_std: float = COURSE_INIT_STD
 ) -> float:
-    """Estimate the output/input variance ratio for W2 ReLU(W1 x).
+    """Compute the FFN structural load under a ReLU branch model.
 
-    Assumes independent Gaussian matrices, isotropic inputs, and no normalization
-    or learned scaling. This proxy is a project hypothesis, not part of original NSC.
+    The variance-ratio proxy assumes independent Gaussian matrices, isotropic inputs and no normalization or learned scaling.
+
+    Args:
+        hidden_width: Positive residual width d.
+        ffn_width: Positive inner width f_l.
+        init_std: Finite, non-negative Gaussian initialization standard deviation s.
+
+    Returns:
+        q_l = 0.5 * d * f_l * s**4. Zero scale gives zero load.
+
+    Raises:
+        ValueError: A dimension or the initialization scale is invalid.
     """
     _validate_positive_int(hidden_width, "hidden_width")
     _validate_positive_int(ffn_width, "ffn_width")
@@ -183,7 +288,20 @@ def ffn_residual_load(
 def layer_capacities(
     layer: TransformerLayerSpec, init_std: float = COURSE_INIT_STD
 ) -> tuple[float, float, float]:
-    """Return (attention capacity, FFN capacity, FFN residual load)."""
+    """Compute the components of a Stage 1 layer score.
+
+    Args:
+        layer: Decoder widths and head count.
+        init_std: Finite, non-negative Gaussian initialization standard deviation s.
+
+    Returns:
+        (A_l, F_l, q_l), where A_l = 3H psi(d, d/H, s) + psi(d, d, s), F_l = 2
+        psi(d, f_l, s), and q_l = 0.5 d f_l s**4.
+
+    Raises:
+        ValueError: Dimensions or scale are invalid, including a head count that
+            does not divide d.
+    """
     d, heads, ffn = layer.hidden_width, layer.heads, layer.ffn_width
     _validate_positive_int(d, "hidden_width")
     _validate_positive_int(heads, "heads")
@@ -193,6 +311,7 @@ def layer_capacities(
     std = _validate_init_std(init_std)
 
     head_width = d // heads
+    # Group Q, K, and V per head, then add the full output projection.
     attention = 3 * heads * psi_mp(d, head_width, std) + psi_mp(d, d, std)
     ffn_capacity = 2 * psi_mp(d, ffn, std)
     load = 0.5 * d * ffn * std**4
@@ -200,10 +319,19 @@ def layer_capacities(
 
 
 def signed_context_weight(prior_load: float, beta: float) -> float:
-    """Return the main signed weight 1 + beta Q / (1 + |beta| Q).
+    """Compute the rational weight 1 + beta Q / (1 + |beta| Q).
 
-    beta = 0 and Q = 0 both give 1. For Q >= 0 the result lies in (0, 2):
-    negative beta damps (reciprocal form) and positive beta amplifies.
+    Args:
+        prior_load: Finite, non-negative prefix load Q_l = sum_{j < l} q_j.
+        beta: Finite signed context strength. Zero gives additive NSC.
+
+    Returns:
+        One if Q or beta is zero. Negative beta damps and positive beta amplifies.
+        The theoretical interval is (0, 2), with limits subject to floating-point
+        rounding.
+
+    Raises:
+        ValueError: Q is invalid or beta is not finite.
     """
     load = _validate_load(prior_load)
     beta = _validate_beta(beta)
@@ -219,11 +347,19 @@ def signed_context_weight(prior_load: float, beta: float) -> float:
 
 
 def exponential_context_weight(prior_load: float, beta: float) -> float:
-    """Return the bounded signed exponential control weight.
+    """Compute the bounded signed exponential weight.
 
-    For beta < 0 this is exp(-|beta| Q) (exponential damping). For beta > 0 its
-    reflection 2 - exp(-|beta| Q) keeps the same (0, 2) range and limits as the
-    main form while remaining finite for every beta.
+    Args:
+        prior_load: Finite, non-negative prefix load Q_l = sum_{j < l} q_j.
+        beta: Finite signed context strength. Zero gives additive NSC.
+
+    Returns:
+        exp(-|beta| Q) for beta < 0 and 2 - exp(-|beta| Q) for beta > 0. Returns one
+        if Q or beta is zero. Extreme inputs can reach the floating-point limits 0
+        and 2.
+
+    Raises:
+        ValueError: Q is invalid or beta is not finite.
     """
     load = _validate_load(prior_load)
     beta = _validate_beta(beta)
@@ -238,6 +374,16 @@ def exponential_context_weight(prior_load: float, beta: float) -> float:
 
 
 def _context_weight(prior_load: float, beta: float, form: str) -> float:
+    """Dispatch to the selected weight implementation.
+
+    Args:
+        prior_load: Finite, non-negative prefix load Q_l = sum_{j < l} q_j.
+        beta: Finite signed context strength. Zero gives additive NSC.
+        form: Previously validated weight family.
+
+    Returns:
+        The layer weight w(Q_l; beta).
+    """
     if form == "signed":
         return signed_context_weight(prior_load, beta)
     return exponential_context_weight(prior_load, beta)
@@ -248,9 +394,19 @@ def layer_order_weights(
     beta: float = DEFAULT_BETA,
     form: str = "signed",
 ) -> list[float]:
-    """Return the weight applied to each FFN capacity.
+    """Compute layer weights from prefix FFN loads.
 
-    The first layer always receives weight 1 because its prior load is zero.
+    Args:
+        ffn_residual_loads: Finite, non-negative q_l values, one for each layer.
+        beta: Finite signed context strength. Zero gives additive NSC.
+        form: Weight family, either "signed" (rational) or "exponential".
+
+    Returns:
+        One weight per layer. The first is one and an empty input returns an empty
+        list.
+
+    Raises:
+        ValueError: The form, strength, or a load is invalid.
     """
     _validate_form(form)
     _validate_beta(beta)
@@ -270,11 +426,23 @@ def weighted_layer_score(
     form: str = "signed",
     scope: str = "ffn",
 ) -> float:
-    """Score layers with a signed weight based on preceding FFN residual load.
+    """Aggregate capacities using the selected context weight.
 
-    scope="ffn" computes sum_l [A_l + w(Q_l) F_l]. scope="joint" applies the
-    same weight to both terms: sum_l w(Q_l) (A_l + F_l). beta = 0 reduces
-    either scope to the additive NSC sum.
+    Args:
+        attention_capacities: Finite, non-negative A_l values.
+        ffn_capacities: Finite, non-negative F_l values in the same layer order.
+        ffn_residual_loads: Finite, non-negative q_l values, one for each layer.
+        beta: Finite signed context strength. Zero gives additive NSC.
+        form: Weight family, either "signed" (rational) or "exponential".
+        scope: Use "ffn" to weight F_l only or "joint" to weight A_l + F_l.
+
+    Returns:
+        Sum of A_l + w(Q_l) F_l for "ffn", or of w(Q_l) (A_l + F_l) for "joint".
+        Empty sequences give zero.
+
+    Raises:
+        ValueError: Sequence lengths differ, inputs are invalid, or the result is
+            nonfinite.
     """
     n = len(attention_capacities)
     if len(ffn_capacities) != n or len(ffn_residual_loads) != n:
@@ -299,6 +467,7 @@ def weighted_layer_score(
         if attention < 0 or ffn < 0 or load < 0:
             raise ValueError("capacities and residual loads must be non-negative")
 
+        # Use only earlier layers in Q_l; add the current q_l after scoring.
         weight = _context_weight(prior_load, beta, form)
         if scope == "ffn":
             total += attention + weight * ffn
@@ -317,7 +486,20 @@ def signed_ffn_score(
     ffn_residual_loads: Sequence[float],
     beta: float = DEFAULT_BETA,
 ) -> float:
-    """Main form: signed FFN-only layer-order score."""
+    """Score layers with the rational weight on FFN capacity.
+
+    Args:
+        attention_capacities: Finite, non-negative A_l values.
+        ffn_capacities: Finite, non-negative F_l values in the same layer order.
+        ffn_residual_loads: Finite, non-negative q_l values, one for each layer.
+        beta: Finite signed context strength. Zero gives additive NSC.
+
+    Returns:
+        Sum of A_l + w(Q_l) F_l. Empty sequences give zero.
+
+    Raises:
+        ValueError: Inputs are invalid or the total is nonfinite.
+    """
     return weighted_layer_score(
         attention_capacities,
         ffn_capacities,
@@ -334,7 +516,20 @@ def joint_weighted_score(
     ffn_residual_loads: Sequence[float],
     beta: float = DEFAULT_BETA,
 ) -> float:
-    """Control: signed weight applied jointly to attention and FFN capacity."""
+    """Score layers with the rational weight on both components.
+
+    Args:
+        attention_capacities: Finite, non-negative A_l values.
+        ffn_capacities: Finite, non-negative F_l values in the same layer order.
+        ffn_residual_loads: Finite, non-negative q_l values, one for each layer.
+        beta: Finite signed context strength. Zero gives additive NSC.
+
+    Returns:
+        Sum of w(Q_l) (A_l + F_l). Empty sequences give zero.
+
+    Raises:
+        ValueError: Inputs are invalid or the total is nonfinite.
+    """
     return weighted_layer_score(
         attention_capacities,
         ffn_capacities,
@@ -351,7 +546,20 @@ def exponential_decay_score(
     ffn_residual_loads: Sequence[float],
     beta: float = DEFAULT_BETA,
 ) -> float:
-    """Control: bounded signed exponential weight on FFN capacity."""
+    """Score layers with the signed exponential weight on FFN capacity.
+
+    Args:
+        attention_capacities: Finite, non-negative A_l values.
+        ffn_capacities: Finite, non-negative F_l values in the same layer order.
+        ffn_residual_loads: Finite, non-negative q_l values, one for each layer.
+        beta: Finite signed context strength. Zero gives additive NSC.
+
+    Returns:
+        Sum of A_l + w_exp(Q_l) F_l. Empty sequences give zero.
+
+    Raises:
+        ValueError: Inputs are invalid or the total is nonfinite.
+    """
     return weighted_layer_score(
         attention_capacities,
         ffn_capacities,
@@ -368,11 +576,20 @@ def residual_context_score(
     ffn_residual_loads: Sequence[float],
     alpha: float = 1.0,
 ) -> float:
-    """Legacy reciprocal-damping score with non-negative alpha.
+    """Compute the legacy reciprocal damping score.
 
-    This is the earlier project prototype. It is exactly the signed main form
-    at beta = -alpha: F_l / (1 + alpha Q_l). New code should use
-    weighted_layer_score or signed_ffn_score.
+    Args:
+        attention_capacities: Finite, non-negative A_l values.
+        ffn_capacities: Finite, non-negative F_l values in the same layer order.
+        ffn_residual_loads: Finite, non-negative q_l values, one for each layer.
+        alpha: Finite, non-negative legacy damping strength.
+
+    Returns:
+        Sum of A_l + F_l / (1 + alpha Q_l), equivalent to beta = -alpha. Empty
+        sequences give zero.
+
+    Raises:
+        ValueError: Inputs are invalid or the total is nonfinite.
     """
     try:
         value = float(alpha)
@@ -395,7 +612,20 @@ def additive_ablation(
     ffn_capacities: Sequence[float],
     ffn_residual_loads: Sequence[float],
 ) -> float:
-    """Return the additive NSC baseline over the selected matrices."""
+    """Compute the additive NSC ablation.
+
+    Args:
+        attention_capacities: Finite, non-negative A_l values.
+        ffn_capacities: Finite, non-negative F_l values in the same layer order.
+        ffn_residual_loads: Finite, non-negative q_l values, one for each layer.
+
+    Returns:
+        Sum of A_l + F_l. The supplied q_l values are validated and do not affect
+        the result. Empty sequences give zero.
+
+    Raises:
+        ValueError: Inputs are invalid or the total is nonfinite.
+    """
     return weighted_layer_score(
         attention_capacities,
         ffn_capacities,
@@ -415,11 +645,23 @@ def score_transformer(
     form: str = "signed",
     scope: str = "ffn",
 ) -> float:
-    """Compute a layer-order score from a sequence of layer specs.
+    """Compute a Stage 1 score from decoder layer specifications.
 
-    beta is the signed context parameter. alpha is accepted only for backward
-    compatibility with the earlier non-negative reciprocal prototype and maps
-    to beta = -alpha; do not pass both.
+    Args:
+        layers: Layer specifications in input-to-output order.
+        init_std: Finite, non-negative Gaussian initialization standard deviation s.
+        beta: Finite signed context strength. Zero gives additive NSC. Defaults to
+            DEFAULT_BETA when omitted.
+        alpha: Legacy non-negative damping strength. Maps to beta = -alpha; supply
+            only one of alpha and beta.
+        form: Weight family, either "signed" (rational) or "exponential".
+        scope: Use "ffn" to weight F_l only or "joint" to weight A_l + F_l.
+
+    Returns:
+        Weighted sum from weighted_layer_score, or zero for an empty model.
+
+    Raises:
+        ValueError: The layer dimensions or score settings are invalid.
     """
     if alpha is not None:
         if beta is not _UNSET:
@@ -449,7 +691,18 @@ def score_transformer(
 def original_nsc_score(
     layers: Sequence[TransformerLayerSpec], init_std: float = COURSE_INIT_STD
 ) -> float:
-    """Compute the course's original additive NSC over selected projections."""
+    """Compute the course additive NSC over selected projections.
+
+    Args:
+        layers: Layer specifications in input-to-output order.
+        init_std: Finite, non-negative Gaussian initialization standard deviation s.
+
+    Returns:
+        Sum of A_l + F_l, or zero for an empty model.
+
+    Raises:
+        ValueError: A layer dimension or scale used to score it is invalid.
+    """
     capacities = [layer_capacities(layer, init_std) for layer in layers]
     attention, ffn, loads = zip(*capacities) if capacities else ((), (), ())
     return weighted_layer_score(
@@ -469,7 +722,21 @@ def score_config(
     form: str = "signed",
     scope: str = "ffn",
 ) -> float:
-    """Score one starter configuration dictionary with the signed context form."""
+    """Score one starter configuration with the Stage 1 rule.
+
+    Args:
+        config: Starter mapping with d_model, n_layer, n_head, and d_inner.
+        beta: Finite signed context strength. Zero gives additive NSC.
+        init_std: Finite, non-negative Gaussian initialization standard deviation s.
+        form: Weight family, either "signed" (rational) or "exponential".
+        scope: Use "ffn" to weight F_l only or "joint" to weight A_l + F_l.
+
+    Returns:
+        Stage 1 weighted sum for the parsed layers.
+
+    Raises:
+        ValueError: The configuration or scoring settings are invalid.
+    """
     return score_transformer(
         layer_specs_from_config(config),
         init_std=init_std,
@@ -482,7 +749,18 @@ def score_config(
 def ablation_config(
     config: Mapping[str, Any], init_std: float = COURSE_INIT_STD
 ) -> float:
-    """Return the beta=0 additive ablation for one starter configuration."""
+    """Score one starter configuration at beta = 0.
+
+    Args:
+        config: Starter mapping with d_model, n_layer, n_head, and d_inner.
+        init_std: Finite, non-negative Gaussian initialization standard deviation s.
+
+    Returns:
+        Additive NSC score, sum of A_l + F_l.
+
+    Raises:
+        ValueError: The configuration or scale is invalid.
+    """
     return original_nsc_score(layer_specs_from_config(config), init_std=init_std)
 
 
@@ -493,10 +771,83 @@ def score(
     form: str = "signed",
     scope: str = "ffn",
 ) -> float:
-    """Convenience alias for :func:`score_config` with a fixed call signature."""
+    """Score a starter configuration via score_config.
+
+    Args:
+        config: Starter mapping with d_model, n_layer, n_head, and d_inner.
+        beta: Finite signed context strength. Zero gives additive NSC.
+        init_std: Finite, non-negative Gaussian initialization standard deviation s.
+        form: Weight family, either "signed" (rational) or "exponential".
+        scope: Use "ffn" to weight F_l only or "joint" to weight A_l + F_l.
+
+    Returns:
+        Stage 1 weighted sum for the parsed layers.
+
+    Raises:
+        ValueError: The configuration or scoring settings are invalid.
+    """
     return score_config(config, beta=beta, init_std=init_std, form=form, scope=scope)
 
 
 def ablation(config: Mapping[str, Any], init_std: float = COURSE_INIT_STD) -> float:
-    """Convenience alias for :func:`ablation_config`."""
+    """Score the additive baseline via ablation_config.
+
+    Args:
+        config: Starter mapping with d_model, n_layer, n_head, and d_inner.
+        init_std: Finite, non-negative Gaussian initialization standard deviation s.
+
+    Returns:
+        Additive NSC score, sum of A_l + F_l.
+
+    Raises:
+        ValueError: The configuration or scale is invalid.
+    """
     return ablation_config(config, init_std=init_std)
+
+
+def scale_normalized_score(layers: Sequence[TransformerLayerSpec]) -> float:
+    """Compute Stage 2 with matrix-local scales and depth weighting.
+
+    Projection grouping matches Stage 1, with s = 1 / sqrt(max(m, n)) chosen per psi_mp call so s**2 * max(m, n) = 1 up to rounding.
+    The depth factor is a fixed structural prior for these archived Post-LN models.
+
+    Args:
+        layers: Layer specifications in input-to-output order.
+
+    Returns:
+        Sum over one-based layers of (A_l + F_l) / sqrt(l), or zero for no layers.
+
+    Raises:
+        ValueError: A dimension or head count is invalid or the total is nonfinite.
+    """
+    total = 0.0
+    for depth, layer in enumerate(layers, start=1):
+        d = _validate_positive_int(layer.hidden_width, "hidden_width")
+        heads = _validate_positive_int(layer.heads, "heads")
+        ffn = _validate_positive_int(layer.ffn_width, "ffn_width")
+        if d % heads:
+            raise ValueError("hidden_width must be divisible by heads")
+        head_width = d // heads
+        attention = 3 * heads * psi_mp(d, head_width, 1 / math.sqrt(max(d, head_width)))
+        attention += psi_mp(d, d, 1 / math.sqrt(d))
+        # Up and down FFN projections share capacity by transpose symmetry.
+        ffn_capacity = 2 * psi_mp(d, ffn, 1 / math.sqrt(max(d, ffn)))
+        total += (attention + ffn_capacity) / math.sqrt(depth)
+    if not math.isfinite(total):
+        raise ValueError("score must be finite")
+    return total
+
+
+def scale_normalized_config(config: Mapping[str, Any]) -> float:
+    """Score a starter configuration with the zero-tuning Stage 2 rule.
+
+    Args:
+        config: Starter mapping with d_model, n_layer, n_head, and d_inner.
+
+    Returns:
+        Matrix-normalized, depth-weighted score from scale_normalized_score.
+
+    Raises:
+        ValueError: The config is invalid or the result is nonfinite.
+    """
+    return scale_normalized_score(layer_specs_from_config(config))

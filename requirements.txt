@@ -1,3 +1,3 @@
-# Editable install with the development extras (pytest, ruff).
-# The core project itself only needs NumPy and SciPy.
--e ".[dev]"
+# Editable project plus test, lint, and report-figure dependencies.
+-e .[dev]
+matplotlib>=3.7

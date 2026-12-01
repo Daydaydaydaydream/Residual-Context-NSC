@@ -8,6 +8,51 @@ CS5491 课程组项目：研究 Neural Spectral Capacity（NSC）能否通过引
 
 本项目是 CS5491 课程研究工程，不是上游官方仓库。项目名为 **Residual-Context NSC**，发行包名为 `residual-context-nsc`；Python 导入路径继续使用 `cs5491_nsc`，兼容已有示例和实验脚本。
 
+## Reproducing the Final Report
+
+The [final Word report](docs/report/final-report-with-stage2.docx) uses the archived course benchmark in `course/nsc-starter/data/`. Run all commands from the repository root. Scoring, evaluation, and plotting run on CPU with no model training or data downloads.
+
+### Clean-machine setup
+
+Clone [Residual-Context NSC](https://github.com/Daydaydaydaydream/Residual-Context-NSC) and use Python 3.12. The commands below use Bash or Zsh. For virtual environment activation on Windows PowerShell, use `.\.venv\Scripts\Activate.ps1`.
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+| Command | Running time | Expected output |
+|---|---:|---|
+| `python3.12 -m venv .venv` | 1.09 s | Creates an isolated Python 3.12 environment with pip. |
+| `source .venv/bin/activate` | <0.01 s | `python` and `pip` resolve inside `.venv/`. |
+| `pip install -r requirements.txt` | 0.62 s to the package-index failure on the verification machine. Successful install time is unmeasured. | With access to PyPI or a configured mirror, installs the editable project, NumPy, SciPy, pytest, Ruff, and Matplotlib. |
+
+### Commands, running times, and expected outputs
+
+These are measured wall-clock times on macOS arm64 with dependencies already installed. Scoring and tests used Python 3.12.16, NumPy 2.5.4, SciPy 1.18.1, and pytest 9.2.0. The figure command used Python 3.14.6 with Matplotlib 3.11.2 and built a fresh font cache. Use the commands in order with the activated environment.
+
+| Step | Exact command | Running time | Expected output |
+|---|---|---:|---|
+| Starter self-check | `python course/nsc-starter/check_starter.py` | 0.19 s | `PASS` for archive integrity, baseline, and the controlled reorder example. |
+| Stage 1 development baseline | `NSC_BETA=0 NSC_FORM=signed NSC_SCOPE=ffn python scripts/verify_baseline.py --no-write` | 1.04 s | `PASS` and zero discrepancies with the starter reference at tolerance 1e-12. Original NSC ρ = 0.969745. |
+| Additive ablation | `python scripts/verify_adapter.py` | 0.78 s | `PASS` on all 200 architectures with β = 0, using relative tolerance 1e-10. |
+| Output directory | `mkdir -p work/repro/final` | <0.01 s | Creates `work/repro/final/`. |
+| Controlled FFN reorder | `python -m examples.reorder_demo` | 0.22 s | Original NSC gives 121.820170 for both orders. Main separates the orders and reverses its preference when β changes sign. |
+| Stage 1 development grid | `python scripts/sweep_beta.py --output-dir "$PWD/work/repro/beta-sweep"` | 3.69 s | `work/repro/beta-sweep/beta_sweep.{csv,md,json}`. The selected main, exponential, and joint β values are −100, −100, and −1. |
+| Stage 1 development tables | `python scripts/build_tables.py --output-dir "$PWD/work/repro/stage1-dev"` | 0.88 s | `work/repro/stage1-dev/{ranking.md,budget.md,tables.json,beta-curve.csv,README.md}`. Baseline, main, exponential, and joint ρ are 0.969745, 0.972817, 0.972241, and 0.970153. |
+| Figure 1 | `python scripts/make_figures.py --curve work/repro/stage1-dev/beta-curve.csv --output "$PWD/work/repro/stage1-dev/fig1-rho-vs-beta.png"` | 10.15 s | `work/repro/stage1-dev/fig1-rho-vs-beta.png`. The figure shows ρ and τ_b versus β magnitude, using the archived development sweep exported by the preceding step. |
+| Stage 1 final baseline | `python course/nsc-starter/evaluate.py --split final --output work/repro/final/baseline.json` | 0.22 s | `work/repro/final/baseline.json`. Original NSC ρ = 0.965941, with 8 budget/k cells. |
+| Stage 1 final main | `NSC_BETA=-100 NSC_FORM=signed NSC_SCOPE=ffn python course/nsc-starter/evaluate.py --split final --student scripts/student_score.py --output work/repro/final/main.json` | 0.72 s | `work/repro/final/main.json`. Main ρ = 0.973381 and 50M Top-1 absolute regret = 2.5887 PPL. |
+| Stage 1 final exponential | `NSC_BETA=-100 NSC_FORM=exponential NSC_SCOPE=ffn python course/nsc-starter/evaluate.py --split final --student scripts/student_score.py --output work/repro/final/exponential.json` | 0.58 s | `work/repro/final/exponential.json`. Exponential ρ = 0.973465. |
+| Stage 1 final joint | `NSC_BETA=-1 NSC_FORM=signed NSC_SCOPE=joint python course/nsc-starter/evaluate.py --split final --student scripts/student_score.py --output work/repro/final/joint.json` | 0.58 s | `work/repro/final/joint.json`. Joint ρ = 0.966205. |
+| Stage 2 comparison | `python scripts/stage2_comparison.py` | 1.35 s | Regenerates `results/tables/stage2-comparison.{md,json}` with all five methods on both splits. Stage 2 dev/final ρ = 0.975266 / 0.977978. Final controlled τ_b = 0.394595 and 50M Top-1 absolute regret = 1.3291 PPL. |
+| Supplementary analysis | `python scripts/supplementary_analysis.py --repeats 2000 --seed 20261128 --output-dir work/repro/supplementary` | 4.50 s | `work/repro/supplementary/{analysis.json,bootstrap.md,embedding-groups.md,embedding-selection.csv}`. Both 95% intervals for the main method's change in ρ versus NSC include zero. |
+| Tests | `pytest` | 1.36 s | `165 passed`. |
+| AutoFormer synthetic check | `python scripts/eval_autoformer_stub.py --dry-run` | 0.21 s | `PASS: wide-first > narrow-first > uniform-narrow`. Prints three scores. |
+
+Stage 1 settings were selected on development and frozen for final evaluation. Stage 2's final results are exploratory because the method was designed after inspecting final-split errors. The AutoFormer self-check uses synthetic subnet specifications. The [blind evaluation protocol](docs/roadmap/autoformer-blind-protocol.md) describes the planned external experiment.
+
 ## 研究问题
 
 标准 NSC 根据架构规格计算每个权重矩阵的 MP 谱容量，再对选定矩阵求和。由于求和不依赖层顺序，具有相同层配置但 FFN 宽度分配顺序不同的模型会得到相同分数。本项目研究一个残差上下文启发式：用前序 FFN 分支的估计残差负载，调整后续 FFN 容量的贡献。
@@ -58,9 +103,9 @@ S(beta) = sum_l [A_l + w(Q_l; beta) * F_l]
 src/cs5491_nsc/          可安装的项目包：MP 工具、评分实现与 starter 适配层
 tests/                   自动化测试（pytest）
 examples/                受控 FFN 宽度换序示例
-scripts/                 立项书 PDF 生成、starter 适配器与基线核对脚本
+scripts/                 复现实验、绘图、starter 适配器和合成自检
 course/nsc-starter/      课程 starter 数据和原始评测程序（逐字保留，不参与格式化）
-docs/                    课程主题、项目计划、立项书源文件及唯一正式 PDF
+docs/                    项目文档、课程报告和独立验证方案
 docs/archive/            旧版立项书与历史校验产物压缩归档
 ```
 
@@ -72,7 +117,7 @@ docs/archive/            旧版立项书与历史校验产物压缩归档
 python -m venv .venv
 source .venv/bin/activate
 # Windows: .venv\Scripts\activate
-python -m pip install -e ".[dev]"
+python -m pip install -r requirements.txt
 ```
 
 也可以使用 Makefile（`PYTHON` 默认为 `python`）：
@@ -248,65 +293,11 @@ git push -u origin feat/zhang-evaluation-adapter
 
 课程 starter 和固定 200 架构面板已归档在 `course/nsc-starter/`。在运行 starter 自检、完成评分接口适配并复现开发集基线前，不报告正式课程评估结果。上游仓库列出的其他基准数据、模型权重和训练资源仍属外部资源，并未随本项目提供。课程归档每个架构只有一个结果，因此本项目不估计训练种子不确定性。
 
-## 复现开发集结果
-
-从干净环境复现两张结果表和图 1，约 1 分钟（不含安装依赖）。全部命令在仓库根目录执行。
-
-### 环境
-
-| 项 | 值 |
-|---|---|
-| Python | 3.12（`.python-version`；CI 矩阵为 3.10 / 3.12） |
-| 依赖 | `numpy`、`scipy`，通过 `pip install -e ".[dev]"` 安装；仅在重新生成图 1 时需要 `matplotlib` |
-| 本机记录 | macOS arm64，Python 3.12.16，NumPy 2.5.4，SciPy 1.18.1（见 `docs/selected-settings.md`）；表格生成记录另见 `results/tables/README.md` |
-| GPU | 不需要 |
-
-### 命令与预期输出
-
-```bash
-python -m pip install -e ".[dev]"
-
-# 1) starter 自检：期望打印 PASS，玩具例 121.820169804（两种顺序相同）
-cd course/nsc-starter && python check_starter.py && cd ../..
-
-# 2) 基线双口径核对：与 expected_development.json 逐项 0 差异（容忍 1e-12）
-python scripts/verify_baseline.py
-
-# 3) 适配层一致性：200 个配置上 beta=0 与原始 NSC 的相对差 <= 1e-10
-python scripts/verify_adapter.py
-
-# 4) 生成排序表、预算表与图 1 的绘图输入
-python scripts/build_tables.py
-
-# 5) 重新生成图 1（需要 matplotlib）
-python scripts/make_figures.py
-```
-
-跑完后应得到下列关键数字（开发集 100 个架构）：
-
-| 指标 | 期望值 |
-|---|---:|
-| 原始 NSC 的 Spearman ρ | 0.969745 |
-| 主方法 β=−100 的 ρ | 0.972817 |
-| 指数形式 β=−100 的 ρ | 0.972241 |
-| 主方法在 10M / k=1 的遗憾 | 0.0000 |
-| 受控配对数量 | 180 |
-
-### 耗时
-
-| 步骤 | 耗时 |
-|---|---|
-| `build_tables.py`（首次） | ≈ 8.5 s（模块导入与字节码编译） |
-| `build_tables.py`（稳定后） | ≈ 2.4 s（baseline 1.82 s + 三次评分各约 0.19 s） |
-| `check_starter.py` | < 1 s |
-
-上述为单机 CPU 上的一次评分耗时，随机器变化；它衡量的是评分成本，不是训练成本。因为 `psi_mp` 带缓存，同一进程内的后续评测会明显快于首次。
-
 ## 数据、结果与脚本约定
 
-- 课程数据统一使用 `course/nsc-starter/data/`，来源、版本与限制以 starter README 和 `provenance.json` 为准。额外数据需注明来源与许可，并与课程固定面板分开保存；替代数据仅用于开发调试，不能替代正式评估。开发过程不得查看最终集结果。
+- 课程数据统一使用 `course/nsc-starter/data/`，来源、版本与限制以 starter README 和 `provenance.json` 为准。额外数据需注明来源与许可，并与课程固定面板分开保存；替代数据仅用于开发调试，不能替代正式评估。Stage 1 仅在开发集选参。Stage 2 的后验分析见报告。
 - 上游另列的 GPT-2/LiteTransformerSearch、FlexiBERT、AutoFormer、NATS-Bench、MobileNetV3、Transformer-XL、LoNAS 资源不随项目提供，也不自动属于课程固定面板。
-- 实际运行实验后再创建 `results/`，记录精确命令、输入输出、数据划分、评分版本和代码提交；指标与对照按上面的课程实验流程记录。不得预填实验结果。
+- 正式实验保存在 `results/`。记录命令、输入输出、数据划分和评分版本，指标与对照按课程实验流程记录。
 - 研究脚本统一放入 `scripts/`，调用方式及输入输出随实验记录保存。
 - 测试覆盖 MP 密度归一化与支撑集、容量的形状对称性与单调性、缓存一致性，以及评分的层序敏感性、加性退化、输入校验和边界情况。`tests/conftest.py` 提供固定初始化标准差与换序层规格；新增行为时补充相关测试。
 - 本地临时预览与校验记录放入 `work/`，不提交版本库；正式立项书只保留 `docs/ProjectProposal-en.pdf`。历史材料与恢复方式见[文档索引](docs/README.md)。
@@ -320,12 +311,6 @@ python scripts/make_figures.py
 - 立项书：[`英文源文件`](docs/ProjectProposal-en.md) · [`正式 PDF`](docs/ProjectProposal-en.pdf)
 - NSC 方法论文与官方实现：[论文](https://arxiv.org/abs/2609.23087) · [代码仓库](https://github.com/Optima-CityU/neural-spectral-capacity)
 
-## 补充分析：置信区间与嵌入分组
+## 补充分析与结果解释
 
-冻结设置下的 2,000 次分层架构 bootstrap，以及全部嵌入配置分组的预算诊断：
-
-```bash
-python scripts/supplementary_analysis.py --repeats 2000 --seed 20261128
-```
-
-结果与证据边界见 [`results/supplementary/README.md`](results/supplementary/README.md)。主方法的排序增量区间跨零；严格嵌入分组后全部组不足 10 个架构，只报告描述统计。这些补充分析不修改已冻结设置或主实验结果。
+架构 bootstrap 和嵌入分组的复现命令见 [Reproducing the Final Report](#reproducing-the-final-report)，结果见 [补充分析记录](results/supplementary/README.md)。主方法的排序增量区间跨零。严格按嵌入配置分组后，每组少于 10 个架构，因此仅报告描述统计。
