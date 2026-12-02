@@ -12,7 +12,7 @@
 | [`CS5491-项目背景与研究动机.pdf`](CS5491-项目背景与研究动机.pdf) | 项目背景与研究动机 | 辅助研究材料 |
 | [`method-notes.md`](method-notes.md) | 方法补充：符号表、`q_l` 推导、换序算例、假设边界 | 写报告 §2 与答辩时引用 |
 | [`data-notes.md`](data-notes.md) | 数据说明：字段、预算口径、审计结果、已知的坑 | 复现与数据答疑 |
-| [`final-report-with-stage2.pdf`](../final-report-with-stage2.pdf) | 最终报告 PDF | 课程提交 |
+| [`cs5491-project-report.pdf`](../cs5491-project-report.pdf) | 最终报告 PDF | 课程提交 |
 | [`../report/`](../../report/) | 最终报告 LaTeX 源码及矢量图 | 重新编译 |
 | [`archive/report/`](report/) | 中期里程碑、写作提纲与 Stage 2 写作笔记 | 历史记录 |
 

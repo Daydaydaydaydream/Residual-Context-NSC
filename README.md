@@ -1,6 +1,6 @@
 # Residual-Context NSC
 
-[Final report PDF](docs/final-report-with-stage2.pdf)
+[Final report PDF](docs/cs5491-project-report.pdf)
 
 ## Quick Start for TAs / One-Command Reproduction
 
@@ -30,7 +30,7 @@ This CS5491 project evaluates layer-order and scale-aware extensions to Neural S
 | [`experiments/`](experiments/) | WikiText-2 training, proxy rankings, and the original Kaggle notebook |
 | [`validation/`](validation/) | Preregistration, Git bundle, external evaluator, and protocol notes |
 | [`results/`](results/) | Archived benchmark tables, [Stage 2 ablations](results/ablations/), and the [Kaggle results](results/causal/causal_ffn_results.json) |
-| [`docs/`](docs/) | [Final submission PDF](docs/final-report-with-stage2.pdf), proposal, method notes, and historical milestones |
+| [`docs/`](docs/) | [Final submission PDF](docs/cs5491-project-report.pdf), proposal, method notes, and historical milestones |
 | [`report/`](report/) | LaTeX source and vector Figure 1 |
 | [`tests/`](tests/) | Core scoring, adapter, and analysis tests |
 
@@ -205,21 +205,21 @@ Expect **165 passed** in about 1–2 s. For Ruff and coverage, install `python -
 
 ## Compiling the LaTeX Report
 
-Build the [LaTeX source](report/final_report.tex) with Figure 1 from `report/`, then save the [submission PDF](docs/final-report-with-stage2.pdf) in `docs/`. Install Tectonic and Times New Roman for the XeTeX build. Tectonic needs access to a TeX resource bundle on its first run; if you already have a local bundle, pass `--bundle /path/to/bundle --only-cached`.
+Build the [LaTeX source](report/final_report.tex) with Figure 1 from `report/`, then save the [submission PDF](docs/cs5491-project-report.pdf) in `docs/`. Install Tectonic and Times New Roman for the XeTeX build. Tectonic needs access to a TeX resource bundle on its first run; if you already have a local bundle, pass `--bundle /path/to/bundle --only-cached`.
 
 ```sh
 cd report
 tectonic final_report.tex
-mv final_report.pdf ../docs/final-report-with-stage2.pdf
+mv final_report.pdf ../docs/cs5491-project-report.pdf
 ```
 
-On PowerShell, replace `mv` with `Move-Item -Force final_report.pdf ../docs/final-report-with-stage2.pdf`. Alternatively use a TeX Live installation with the `newtx` fonts and the standard packages in the preamble. Run pdfLaTeX twice to resolve references:
+On PowerShell, replace `mv` with `Move-Item -Force final_report.pdf ../docs/cs5491-project-report.pdf`. Alternatively use a TeX Live installation with the `newtx` fonts and the standard packages in the preamble. Run pdfLaTeX twice to resolve references:
 
 ```sh
 cd report
 pdflatex -halt-on-error final_report.tex
 pdflatex -halt-on-error final_report.tex
-mv final_report.pdf ../docs/final-report-with-stage2.pdf
+mv final_report.pdf ../docs/cs5491-project-report.pdf
 ```
 
 The optional historical proposal PDF builder uses `pdfplumber`, `pypdf`, `reportlab` and licensed Times New Roman regular and bold font files. With those dependencies installed, supply your font paths:
