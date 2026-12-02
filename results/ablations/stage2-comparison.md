@@ -1,6 +1,6 @@
 # Stage 2 comparison and ablations
 
-复现：`python scripts/stage2_comparison.py`。Stage 1 beta 固定取自 `docs/selected-settings.md`，本脚本不调参。
+复现：`python scripts/stage2_comparison.py`。Stage 1 beta 固定取自 `docs/archive/selected-settings.md`，本脚本不调参。
 
 排序目标为负 PPL：dev 使用 valid_ppl，final 使用 test_ppl。受控配对：相同 d_model 且 min(total)/max(total) ≥ 0.90；并列前将分数规范化为 12 位有效数字。
 

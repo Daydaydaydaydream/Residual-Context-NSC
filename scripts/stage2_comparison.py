@@ -63,7 +63,7 @@ def evaluate_split(split):
         Returns:
             The decoded archive object.
         """
-        return json.loads((data / f"{name}.json").read_text())
+        return json.loads((data / f"{name}.json").read_text(encoding="utf-8"))
 
     configs, resources = read("architectures"), read("resources")
     keys, labels = read("splits")[split], read(f"{split}_labels")
@@ -168,7 +168,7 @@ def render(payload):
     lines = [
         "# Stage 2 comparison and ablations",
         "",
-        "复现：`python scripts/stage2_comparison.py`。Stage 1 beta 固定取自 `docs/selected-settings.md`，本脚本不调参。",
+        "复现：`python scripts/stage2_comparison.py`。Stage 1 beta 固定取自 `docs/archive/selected-settings.md`，本脚本不调参。",
         "",
         "排序目标为负 PPL：dev 使用 valid_ppl，final 使用 test_ppl。受控配对：相同 d_model 且 min(total)/max(total) ≥ 0.90；并列前将分数规范化为 12 位有效数字。",
         "",
@@ -211,7 +211,7 @@ def render(payload):
 def main() -> None:
     """Write the Stage 2 JSON and Markdown comparison and print the Markdown.
 
-    Writes both files to --output-dir (results/tables by default) using fixed
+    Writes both files to --output-dir (work/repro/stage2 by default) using fixed
     settings for both splits.
     The JSON records data and source hashes. The Stage 2 score is
     sum_l (A_l + F_l) / sqrt(l), using the matrix-local MP scale.
@@ -220,7 +220,7 @@ def main() -> None:
         None. The files and standard output carry the results.
     """
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, default=ROOT / "results/tables")
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "work/repro/stage2")
     args = parser.parse_args()
     data = ROOT / "course/nsc-starter/data"
     payload = {

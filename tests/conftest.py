@@ -60,7 +60,7 @@ def reorder_configs() -> tuple[dict, dict]:
 def archived_configs() -> dict:
     """All 200 archived configurations, used only for interface checks."""
     path = STARTER_ROOT / "data" / "architectures.json"
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="session")

@@ -61,4 +61,4 @@
 
 ## 2026-11-28 补充分析完成记录
 
-已按上文设计完成开发集和最终集的 2,000 次分层架构 bootstrap，以及八字段嵌入配置分组诊断。脚本为 `scripts/supplementary_analysis.py`，结果与复现说明见 [`results/supplementary/README.md`](../results/supplementary/README.md)。主方法三项排序增量区间均跨零；开发集/最终集的最大嵌入组仅 7/8 个架构，按预定门槛仅作描述统计。分析在最终评估后执行，未重新选参；报告正文尚需纳入这些补充结果。
+已按上文设计完成开发集和最终集的 2,000 次分层架构 bootstrap，以及八字段嵌入配置分组诊断。脚本为 `scripts/supplementary_analysis.py`，结果与复现说明见 [`results/supplementary/README.md`](../../results/supplementary/README.md)。主方法三项排序增量区间均跨零；开发集/最终集的最大嵌入组仅 7/8 个架构，按预定门槛仅作描述统计。分析在最终评估后执行，未重新选参；报告正文尚需纳入这些补充结果。

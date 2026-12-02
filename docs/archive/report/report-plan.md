@@ -1,7 +1,7 @@
 ﻿# 报告提纲与写作规范
 
 > CS5491 最终报告 **4 页**：A4 / Times New Roman 12 pt / 四边 2.5 cm / 单倍行距 / 不写摘要 / 不单列参考文献表。
-> 骨架文件：`docs/report/final-report.docx`。当前状态：框架完成，表 3 与图 1 待行晋的数据。
+> 本文记录早期写作规划。课程提交版本见 [最终报告](../../final-report-with-stage2.pdf)。
 
 ---
 

@@ -194,6 +194,16 @@ def fmt(v):
     return "NA" if v is None else f"{v:.6f}"
 
 
+def git_head() -> str:
+    """Return the current Git commit hash, or 'unavailable' outside a Git checkout."""
+    try:
+        return subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, stderr=subprocess.DEVNULL
+        ).strip()
+    except (OSError, subprocess.SubprocessError):
+        return "unavailable"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repeats", type=int, default=2000)
@@ -207,7 +217,7 @@ def main():
     data = ROOT / "course/nsc-starter/data"
 
     def read(name):
-        return json.loads((data / (name + ".json")).read_text())
+        return json.loads((data / (name + ".json")).read_text(encoding="utf-8"))
 
     configs, resources, splits = (
         read("architectures"),
@@ -219,9 +229,7 @@ def main():
             "seed": args.seed,
             "repeats": args.repeats,
             "settings": SETTINGS,
-            "source_commit": subprocess.check_output(
-                ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
-            ).strip(),
+            "source_commit": git_head(),
             "script_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
             "data_sha256": {
                 p.name: hashlib.sha256(p.read_bytes()).hexdigest()
@@ -315,12 +323,18 @@ def main():
         print(split, "completed", flush=True)
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / "analysis.json").write_text(
-        json.dumps(payload, indent=2, allow_nan=False) + "\n"
+        json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8"
     )
-    (args.output_dir / "bootstrap.md").write_text("\n".join(lines) + "\n")
-    (args.output_dir / "embedding-groups.md").write_text("\n".join(group_lines) + "\n")
+    (args.output_dir / "bootstrap.md").write_text(
+        "\n".join(lines) + "\n", encoding="utf-8"
+    )
+    (args.output_dir / "embedding-groups.md").write_text(
+        "\n".join(group_lines) + "\n", encoding="utf-8"
+    )
     # Flat, complete export for reviewing even non-evaluable group/budget cells.
-    with (args.output_dir / "embedding-selection.csv").open("w", newline="") as handle:
+    with (args.output_dir / "embedding-selection.csv").open(
+        "w", newline="", encoding="utf-8"
+    ) as handle:
         fields = [
             "split",
             "group",

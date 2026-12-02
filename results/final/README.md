@@ -1,6 +1,6 @@
 # 最终集评估
 
-2026-11-15，运行前锁定评分版本 `61402bca87760135f2b2407d3c6b27ddc30d85c7`。三组参数取自该版本的 docs/selected-settings.md。以下命令从仓库根目录执行。
+2026-11-15，运行前锁定评分版本 `61402bca87760135f2b2407d3c6b27ddc30d85c7`。三组参数取自该版本的 docs/archive/selected-settings.md。以下命令从仓库根目录执行。
 
 ```sh
 mkdir -p results/final

@@ -5,7 +5,7 @@
 2026-11-12（北京时间）整理，用于实验交接与正式冻结准备。三种设置已通过独立开发集命令验证；组内联调后再确定正式冻结 commit/tag。
 
 - 已验证代码版本：`9652a2f6191f557d7e6415a1fe5b37c02001963b`。
-- 选参依据：[`beta_sweep.json`](../results/beta-sweep/beta_sweep.json)，100 个开发架构，三种设置各 11 个 β。
+- 选参依据：[`beta_sweep.json`](../../results/beta-sweep/beta_sweep.json)，100 个开发架构，三种设置各 11 个 β。
 - 选择规则：与负验证 PPL 的 Spearman ρ 最大；并列时先取较小 |β|，再优先负号。
 - 数据：`course/nsc-starter/data/`；本页命令仅使用 `development` 标签。
 - 评分入口：`scripts/student_score.py`；初始化标准差固定为 0.02；`ablation` 恒为 β=0。

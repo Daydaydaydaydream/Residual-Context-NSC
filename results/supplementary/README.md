@@ -1,6 +1,6 @@
 # 补充分析：架构抽样敏感性与嵌入混杂诊断
 
-2026-11-28 完成。方法取自最终评估冻结记录 `61402bca87760135f2b2407d3c6b27ddc30d85c7`：主方法 signed/ffn/−100，共同加权 signed/joint/−1，指数形式 exponential/ffn/−100。未重新选择参数。分析设计来自 `docs/project-plan.md`；执行时间在最终标签已经评估之后，属于补充分析，不声称是新盲测。
+2026-11-28 完成。方法取自最终评估冻结记录 `61402bca87760135f2b2407d3c6b27ddc30d85c7`：主方法 signed/ffn/−100，共同加权 signed/joint/−1，指数形式 exponential/ffn/−100。未重新选择参数。分析设计来自 `docs/archive/project-plan.md`；执行时间在最终标签已经评估之后，属于补充分析，不声称是新盲测。
 
 ## 复现
 

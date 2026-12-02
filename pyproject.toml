@@ -15,6 +15,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+    "matplotlib>=3.7",
     "pytest>=7.4",
     "pytest-cov>=4.1",
     "ruff>=0.6",
@@ -35,8 +36,8 @@ addopts = "-q --strict-markers"
 line-length = 88
 target-version = "py39"
 src = ["src", "tests"]
-# Vendored code is reproduced byte-for-byte and must not be reformatted.
-extend-exclude = ["course/nsc-starter"]
+# Keep the vendored starter and the executed Kaggle record byte-for-byte.
+extend-exclude = ["course/nsc-starter", "experiments/causal-ffn-layer-order-study.ipynb"]
 
 [tool.ruff.lint]
 select = [

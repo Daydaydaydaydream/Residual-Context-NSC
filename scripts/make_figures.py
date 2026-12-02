@@ -12,7 +12,7 @@ prints a hint when the import fails.
 Usage (repository root):
 
     python scripts/make_figures.py
-    python scripts/make_figures.py --output docs/report/figure1.pdf
+    python scripts/make_figures.py --output report/figure1.pdf
 """
 
 from __future__ import annotations

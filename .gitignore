@@ -11,6 +11,12 @@ dist/
 venv/
 env/
 
+# Dataset caches
+.cache/
+.huggingface/
+datasets-cache/
+hf-cache/
+
 # Testing and linting caches
 .pytest_cache/
 .ruff_cache/
@@ -22,6 +28,7 @@ coverage.xml
 
 # Editors and OS
 .DS_Store
+Thumbs.db
 .idea/
 .vscode/
 *.swp
@@ -38,3 +45,16 @@ output/
 
 # Word/WPS 打开文档时生成的临时锁文件
 ~$*
+
+# Local logs and backups
+*.log
+*.bak
+
+# LaTeX build intermediates
+*.aux
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.toc
+/report/final_report.pdf

@@ -1,7 +1,7 @@
 # 排序对比（对负验证 PPL）
 
 数据：`course/nsc-starter/data/`，development split 100 个架构；选择使用 starter 固定种子 `202627 + budget + k`，200 次重复。
-设置取自 `docs/selected-settings.md`：main -100、joint -1、exponential -100。
+设置取自 `docs/archive/selected-settings.md`：main -100、joint -1、exponential -100。
 
 | method | Spearman rho | Kendall tau-b (all pairs) | tau-b (180 size-controlled pairs) | score ties | delta rho vs original NSC |
 |---|---:|---:|---:|---:|---:|

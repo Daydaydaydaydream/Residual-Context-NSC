@@ -1,4 +1,4 @@
-% Compile twice with pdfLaTeX. XeTeX supports the offline build as well.
+% Compile with Tectonic or run pdfLaTeX twice from this directory.
 \IfFileExists{size12.clo}{\documentclass[12pt,a4paper]{article}}%
   {\documentclass[11pt,a4paper]{article}}
 \usepackage[margin=2.5cm]{geometry}
@@ -216,24 +216,54 @@ statistical significance nor causality. The functional role of attention heads r
 
 \newpage
 \section{Independent validation and causal study}
-We froze the seven scoring rules, candidate eligibility, and evaluation
-endpoints in preregistration commit
-\texttt{c5c0381e49be578c69c6bff5937057e98cdf91dd} \cite{repo}.
-We also verified equal parameter counts and computed the proxy rankings for
-three matched 16.99M-parameter decoder architectures. They share the same
-FFN-width multiset and differ only in the ordering of FFN widths. Original NSC and Scale-only
-tie all three. Joint ranks narrow-first highest, while Main, Exponential, SNDA,
-and Depth-only rank wide-first highest.
+\textbf{Causal study.} We trained three matched 17.04M-parameter decoders
+(17,036,544 parameters each) from scratch on tokenized WikiText-2 using one
+Kaggle Tesla T4 in FP16. Each of the nine runs used 2,000 steps and 8.19M
+training tokens (context 256, batch size 16). For each paired seed (42, 43, 44),
+the models shared the FFN-width multiset, matched initial weights, data order,
+and optimizer schedule. Only the arrangement of FFN widths changed.
 
-The frozen cross-benchmark protocol pairs AutoFormer architectures with ImageNet
-validation accuracy \cite{autoformer} and HAT architectures with test BLEU
-\cite{hat}. For each benchmark, it seals the architecture manifest and proxy
-scores before the label join, then reports global and parameter-controlled rank
-agreement. The WikiText-2 protocol specifies nine from-scratch runs across
-wide-first, narrow-first, and random FFN orders and paired seeds 42, 43, and 44.
-Each seed shares data order, optimizer settings, and token budget across orders.
-The endpoints are paired validation and test perplexity differences. Cross-benchmark
-rank agreement and the causal effect of FFN ordering remain to be measured.
+\begin{table}[!htbp]
+  \centering
+  \caption{WikiText-2 perplexity across three paired seeds, reported as mean
+    $\pm$ sample SD. Difference rows use within-seed subtraction. Lower is better.}
+  \label{tab:causal}
+  \setlength{\tabcolsep}{7pt}
+  \renewcommand{\arraystretch}{1.12}
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    FFN order or paired contrast & Validation PPL & Test PPL \\
+    \midrule
+    Narrow-first & $124.4504 \pm 1.7233$ & $116.5989 \pm 1.4762$ \\
+    Random       & $124.8368 \pm 0.3065$ & $117.1131 \pm 0.2654$ \\
+    Wide-first   & $126.0618 \pm 0.6700$ & $118.2133 \pm 0.5216$ \\
+    \midrule
+    Wide-first minus narrow-first & $+1.6113 \pm 1.0541$ & $+1.6144 \pm 0.9961$ \\
+    Wide-first minus random       & $+1.2249 \pm 0.3643$ & $+1.1003 \pm 0.3821$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:causal} ranks the orders from best to worst by mean PPL:
+narrow-first, random, wide-first. Wide-first had higher PPL than both
+alternatives at every seed on both splits. Main ($-100$), Exponential ($-100$),
+Stage 2 SNDA, and Depth-only predict the reverse order. Only Joint ($-1$)
+matches the observed mean ranking. Original NSC and Scale-only tie all three.
+
+The paired intervention shows that FFN order affects PPL in this setting and
+provides a counterexample to a universal wide-first advantage. The archive
+ablations associate the gains in final controlled agreement and 50M Top-1
+selection with per-matrix scale normalization. Depth discounting addresses the
+reward for deep models, and the combined score yields the highest global
+Spearman correlation. These results motivate decoupling the total-depth
+penalty from the ordering of FFN widths within a model.
+
+\textbf{Cross-benchmark validation.} We froze the scorers, eligibility rules,
+and endpoints at commit
+\texttt{c5c0381e49be578c69c6bff5937057e98cdf91dd} \cite{repo}. AutoFormer ImageNet
+validation accuracy \cite{autoformer} and HAT test BLEU \cite{hat} remain
+pending aligned evaluation panels. The blind protocol seals architecture
+manifests and scores before joining performance labels.
 
 \begin{thebibliography}{9}
 \setlength{\itemsep}{1pt}

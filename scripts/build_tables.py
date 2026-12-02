@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the two development-split result tables from the frozen settings.
 
-The frozen settings are the ones recorded in ``docs/selected-settings.md``:
+The frozen settings are the ones recorded in ``docs/archive/selected-settings.md``:
 
     main          signed / ffn            beta = -100
     joint         signed / joint          beta = -1
@@ -253,7 +253,7 @@ def main() -> int:
     header = (
         "数据：`course/nsc-starter/data/`，development split 100 个架构；"
         "选择使用 starter 固定种子 `202627 + budget + k`，200 次重复。\n"
-        "设置取自 `docs/selected-settings.md`：main -100、joint -1、"
+        "设置取自 `docs/archive/selected-settings.md`：main -100、joint -1、"
         "exponential -100。\n"
     )
     (output_dir / "ranking.md").write_text(
@@ -281,7 +281,7 @@ def main() -> int:
             "architectures": runs["baseline"]["architectures"],
             "settings": [list(item) for item in SETTINGS],
             "selection_rule_note": (
-                "betas are frozen from docs/selected-settings.md; this script "
+                "betas are frozen from docs/archive/selected-settings.md; this script "
                 "does not choose them"
             ),
             "random_seed": "starter fixed schedule, seed = 202627 + budget + k",

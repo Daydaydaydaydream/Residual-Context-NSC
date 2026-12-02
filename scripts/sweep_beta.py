@@ -169,16 +169,20 @@ def main() -> int:
     evaluate = load_evaluator()
     rows = []
     started = time.perf_counter()
-    for setting, form, scope in SETTINGS:
-        for beta in BETAS:
-            result, wall = run_setting(evaluate, form, scope, beta)
-            rows.append(make_row(setting, form, scope, beta, result, wall))
-            row = rows[-1]
-            print(
-                f"{setting:12s} beta={beta:>8g} rho={row['spearman_rho']:.9f} "
-                f"tau={row['tau_b_all_pairs']:.9f} "
-                f"controlled_tau={row['tau_b_size_controlled']:.9f}"
-            )
+    try:
+        for setting, form, scope in SETTINGS:
+            for beta in BETAS:
+                result, wall = run_setting(evaluate, form, scope, beta)
+                rows.append(make_row(setting, form, scope, beta, result, wall))
+                row = rows[-1]
+                print(
+                    f"{setting:12s} beta={beta:>8g} rho={row['spearman_rho']:.9f} "
+                    f"tau={row['tau_b_all_pairs']:.9f} "
+                    f"controlled_tau={row['tau_b_size_controlled']:.9f}"
+                )
+    finally:
+        for key in ("NSC_FORM", "NSC_SCOPE", "NSC_BETA"):
+            os.environ.pop(key, None)
     elapsed = time.perf_counter() - started
 
     selected = select_betas(rows)

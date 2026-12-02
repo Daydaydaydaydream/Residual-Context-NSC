@@ -1,8 +1,9 @@
-.PHONY: help install lint format test check starter demo verify baseline clean
+.PHONY: help install lint format test check starter demo verify baseline reproduce clean
 
 PYTHON ?= python
 
 help:
+	@echo "reproduce Run the full archived benchmark workflow"
 	@echo "install  Install the package with development extras"
 	@echo "lint     Run ruff lint and format checks"
 	@echo "format   Apply ruff autofixes and formatting"
@@ -12,6 +13,10 @@ help:
 	@echo "demo     Run the controlled FFN reordering example"
 	@echo "verify   Check beta=0 adapter scores against original NSC on all 200 configs"
 	@echo "baseline Reproduce the development baseline and compare it with the reference"
+	@echo "clean    Remove local test, lint, and bytecode caches"
+
+reproduce:
+	$(PYTHON) scripts/reproduce_all.py
 
 install:
 	$(PYTHON) -m pip install -e ".[dev]"
@@ -22,7 +27,7 @@ lint:
 
 format:
 	$(PYTHON) -m ruff check --fix .
-	$(PYTHON) -m ruff format src tests examples scripts
+	$(PYTHON) -m ruff format .
 
 test:
 	$(PYTHON) -m pytest --cov=cs5491_nsc --cov-report=term-missing

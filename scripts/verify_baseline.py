@@ -84,10 +84,13 @@ def main() -> int:
     args = parser.parse_args()
 
     evaluate = load_starter_evaluate()
-    expected = json.loads((STARTER / "expected_development.json").read_text())
+    expected = json.loads(
+        (STARTER / "expected_development.json").read_text(encoding="utf-8")
+    )
 
     runs = {}
-    os.environ.pop("NSC_BETA", None)
+    for key in ("NSC_BETA", "NSC_FORM", "NSC_SCOPE"):
+        os.environ.pop(key, None)
     runs["development_baseline"] = evaluate.evaluate(
         "development", STARTER / "student_score.py"
     )

@@ -6,7 +6,7 @@ Run from the project root:
 
 ~~~sh
 python -m pip install -r requirements.txt
-python scripts/stage2_comparison.py --output-dir results/ablations
+python scripts/stage2_comparison.py --output-dir work/repro/stage2
 ~~~
 
 [Full metrics and budgets](../results/ablations/stage2-comparison.md) and
@@ -58,31 +58,31 @@ With 128 context tokens, all three models have exactly **16,987,392** parameters
 [Computed architecture scores](causal-architecture-scores.json) require only
 model definitions, so they contain no perplexity or timing observations.
 
-The available Apple M5 environment did not expose CUDA to PyTorch. The
-[official WikiText-2 source](https://huggingface.co/datasets/Salesforce/wikitext)
-was identified, but the direct file request timed out and no local official split
-was present. The speed pilot stopped before the first step. Zero of nine
-training runs completed, so there is no measured convergence, PPL, SD, or
-projected runtime.
+The runner selects CUDA, MPS, then CPU when using the default `--device auto`.
+CUDA uses bf16 when supported or fp16 with gradient scaling. MPS and CPU use
+fp32. Use `--device mps` to require MPS. An explicit device failure stops before
+any training. Record the actual backend and precision with the results.
 
-The script expects the official tokenized WikiText-2 files
-\`wiki.train.tokens\`, \`wiki.valid.tokens\`, and \`wiki.test.tokens\`, as distributed
-in the [WikiText release](https://www.salesforce.com/blog/the-wikitext-long-term-dependency-language-modeling-dataset).
-It hashes them and derives a fixed train-only vocabulary of at most 16,384
-tokens, including unknown and end-of-line tokens. PPL is specific to that vocabulary.
-On a CUDA host with PyTorch 2.4+, use the same precision, context and batch size
-for both commands:
+Install PyTorch 2.4+ and Hugging Face `datasets` alongside the project's NumPy
+and SciPy dependencies. By default, the script caches
+[Salesforce WikiText-2 Raw](https://huggingface.co/datasets/Salesforce/wikitext)
+under `work/datasets/wikitext-2`. The first load tries Hugging Face, then uses
+`HF_ENDPOINT=https://hf-mirror.com` in a fresh downloader process if the first
+attempt fails. `--cache-dir` sets the cache location. The optional `--data-dir`
+still accepts the official tokenized `wiki.train.tokens`, `wiki.valid.tokens`,
+and `wiki.test.tokens` files. Keep the source fixed across the pilot and training.
+The script hashes the source content and fits its vocabulary on the train split.
 
 ~~~sh
-python experiments/causal_ffn_order.py describe
-python experiments/causal_ffn_order.py pilot --data-dir /path/to/wikitext-2 --output work/causal-pilot.json
-python experiments/causal_ffn_order.py train --data-dir /path/to/wikitext-2 --steps FIXED_STEPS --output work/causal-results.json
+python experiments/causal_ffn_order.py fetch
+python experiments/causal_ffn_order.py pilot --device mps --output work/causal-mps-pilot.json
+python experiments/causal_ffn_order.py train --device mps --steps FIXED_STEPS --output work/causal-mps-results.json
 ~~~
 
-The pilot measures 100 steps for each order at seed 42 and uses the train split
-alone. Select one shared step count from real timing before the nine runs,
-leaving time for held-out evaluation. The output reports training time separately
-from validation; the timing factor is not a convergence estimate. The full run
-reports validation curves, final validation and test PPL, means, sample SDs,
-paired differences, and all fixed scoring predictions. Set \`--precision fp16\`
-on both commands for devices without bf16 support.
+The pilot measures 100 steps per order at seed 42 and reports the first and
+last ten-step mean losses. Its nine-run projection excludes held-out evaluation.
+Use the measured throughput to choose one shared step and token budget. The
+training command saves JSON and CSV after every completed seed/order run.
+Rerun the identical command with `--resume` to continue from the JSON, which is
+the authoritative checkpoint for rebuilding the CSV. The report records PPL
+and paired differences only after all nine runs complete.
