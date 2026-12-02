@@ -265,6 +265,25 @@ validation accuracy \cite{autoformer} and HAT test BLEU \cite{hat} remain
 pending aligned evaluation panels. The blind protocol seals architecture
 manifests and scores before joining performance labels.
 
+\textbf{Sampling and embedding diagnostics.} Across 2,000 width-stratified
+architecture bootstrap replicates at the frozen settings, Stage 1 main's
+Spearman \(\rho\) delta over Original NSC is \(+0.0031\) (95\% CI
+\([-0.0128,\allowbreak +0.0178]\)) on development and \(+0.0074\)
+(\([-0.0059,\allowbreak +0.0232]\)) on final; all three ranking-metric
+intervals for main cross zero, within panel sampling sensitivity. Stratifying by
+exact eight-field adaptive-embedding configuration (AdaEmb shares 7.8\%--97.9\%
+across the 200 models) splits development into 34 groups (max 7) and final into
+35 groups (max 8), all below \(n=10\), leaving embedding confounding open.
+
+\section{Conclusion}
+Stage 1 signed FFN weighting makes NSC order-sensitive and raises Spearman
+\(\rho\), while zero-hyperparameter Stage 2 SNDA reaches \(\rho = 0.9780\) and
+cuts final 50M Top-1 regret to \(1.3291\). Yet bootstrap intervals span zero,
+embedding strata are sparse, and paired WikiText-2 training favors narrow-first
+over wide-first, showing that depth discounting must be decoupled from FFN
+width order. All 165 tests, benchmarks, and figures reproduce offline via
+\texttt{python scripts/\allowbreak reproduce\_all.py} \cite{repo}.
+
 \begin{thebibliography}{9}
 \setlength{\itemsep}{1pt}
 \setlength{\parsep}{0pt}
