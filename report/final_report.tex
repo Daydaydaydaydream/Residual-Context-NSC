@@ -38,7 +38,7 @@
 }
 \makeatother
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{3pt}
+\setlength{\parskip}{1.5pt}
 \setlength{\abovecaptionskip}{4pt}
 \setlength{\belowcaptionskip}{3pt}
 \setlength{\floatsep}{6pt plus 2pt minus 2pt}
@@ -58,7 +58,7 @@
 \noindent\rule{\linewidth}{1.5pt}\par
 \begingroup
   \centering
-  \setlength{\parskip}{3pt}
+  \setlength{\parskip}{1.5pt}
   {\bfseries Layer Order and Scale Normalization in Neural Spectral Capacity\par}
   CS5491 2026/27 Semester A\par
   Jingzhe Feng (72655564), Jin Xing (72655700), Zheng Zhang (72655392)\par
@@ -66,27 +66,40 @@
 \noindent\rule{\linewidth}{0.6pt}\par
 
 
-\section{Motivation}
-Neural Spectral Capacity (NSC) \cite{nsc} screens architectures before training by
-summing capacities derived from weight matrix dimensions. The sum is invariant to
-block order. We test whether a layer-order score improves ranking and budgeted
-selection, especially among similarly sized candidates.
+\section*{Abstract}
+Neural Spectral Capacity (NSC) assigns the same score to permutations of decoder blocks.
+Weighting feed-forward networks (FFNs) by their upstream context improves rank correlation on
+LiteTransformerSearch but increases regret when selecting one model under a 50M-parameter cap.
+Diagnosing that error leads to a scale-normalized, depth-aware score that reduces regret from
+2.5887 to 1.3291. Paired WikiText-2 runs isolate a distinction the archive obscures:
+discounting depth improves the global ranking, even though placing wide FFNs first raises
+perplexity at fixed depth.
 
-\section{Method and evaluation}
-\subsection{Stage 1 signed FFN context}
+\section{Introduction and Motivation}
+
+Two decoders can have the same parameters and place their widest FFNs at opposite ends of the
+network. NSC \cite{nsc} sums capacities derived from matrix dimensions and assigns both decoders
+the same score. Would sensitivity to layer order improve the choice of which decoder to train?
+We test an order-sensitive score on LiteTransformerSearch \cite{lts} and examine a case where
+better overall ranking leads to a worse choice under budget. That error motivates separate
+ablations of matrix scale and depth weighting. A matched training experiment then tests the
+ordering preference implied by the depth weights.
+
+\section{Stage 1 Formulation and Evaluation Protocol}
+
+\subsection{Signed FFN Context}
+
 At layer \(l\), head count \(H_l\) and head width \(h_l\) satisfy \(H_l h_l=d\), the hidden width.
-For FFN width \(f_l\), the starter uses \(s=0.02\) and Marchenko--Pastur (MP) spectral capacity:
+For FFN width \(f_l\), Original NSC uses \(s=0.02\) and Marchenko--Pastur (MP) spectral capacity:
 \[
  A_l=3H_l\psi_{\text{MP}}(d,h_l,s)+\psi_{\text{MP}}(d,d,s),
  \qquad F_l=2\psi_{\text{MP}}(d,f_l,s).
 \]
 Additive NSC sums \(A_l+F_l\). The main variant sums \(A_l+w(Q_l;\beta)F_l\) using
 \[
- \begin{aligned}
- q_l &= \frac{d f_l s^4}{2}, \\[3pt]
- Q_l &= \sum_{j<l} q_j, \\[3pt]
- w(Q_l;\beta) &= 1+\frac{\beta Q_l}{1+|\beta|Q_l}.
- \end{aligned}
+ q_l = \frac{d f_l s^4}{2}, \qquad
+ Q_l = \sum_{j<l} q_j, \qquad
+ w(Q_l;\beta) = 1+\frac{\beta Q_l}{1+|\beta|Q_l}.
 \]
 Negative \(\beta\) damps later FFN terms, positive \(\beta\) amplifies them, and
 \(\beta=0\) recovers NSC. The first layer has \(Q_l=0\) and unit weight. Joint
@@ -102,7 +115,8 @@ Swapping FFN widths \([256,512]\) at \(d=128\) and \(H_l=4\) leaves NSC at 121.8
 The main score distinguishes the two orders and reverses its preference when \(\beta\)
 changes sign. Its additive ablation matches NSC on all 200 configurations.
 
-\subsection{Benchmark and selection protocol}
+\subsection{Benchmark and Selection Protocol}
+
 The LiteTransformerSearch archive \cite{lts} has 100 development and 100 final
 decoder configurations. We rank against negative validation and test perplexity
 (PPL), respectively. We maximize development Spearman \(\rho\) over
@@ -116,8 +130,64 @@ We report global Spearman \(\rho\), global Kendall \(\tau_b\), and controlled Ke
 For Top-1 and Top-3 under 10M, 20M, 30M and 50M caps, absolute regret is the best
 selected PPL minus the best feasible PPL, averaged over 200 seeded tie-breaks.
 
+\section{Stage 1 Results and Diagnostic Error Analysis}
+
+\subsection{Sensitivity and Benchmark Performance}
+
+Stage 1 Main improves development \(\rho\) from 0.9697 to 0.9728 and final \(\rho\)
+from 0.9659 to 0.9734 (Table~\ref{tab:ranking}). Controlled \(\tau_b\) rises from 0.6222 to 0.6667 on development and from 0.3297 to 0.3730 on final. On development, regret drops from
+1.9408 to zero at 10M Top-1 and from 0.5650 to zero at 20M Top-3. The parameter-count
+baseline also reaches zero in both settings. On final, Main matches Original NSC in seven
+of eight budget settings and raises 50M Top-1 regret from 1.3715 to 2.5887.
+
+\begin{minipage}{\linewidth}\makeatletter\def\@captype{figure}\makeatother
+  \centering
+  \includegraphics[width=0.96\linewidth]{figure1.pdf}
+  \caption{Development Spearman \(\rho\) and global Kendall \(\tau_b\) versus
+    \(|\beta|\). Solid lines show negative \(\beta\) and dashed lines show positive \(\beta\).}
+  \label{fig:beta-sweep}
+\end{minipage}
+
+Figure~\ref{fig:beta-sweep} shows limited sensitivity near \(\beta=0\). For
+negative \(\beta\), the main and exponential \(\rho\) curves peak at
+\(|\beta|=100\) within the sampled grid and fall at 1000. Strong joint damping
+degrades both ranking measures. The repository provides the grid, full budget
+tables and reproduction commands \cite{repo}.
+
+
+
+\subsection{Diagnostic Error Analysis}
+
+\label{sec:diagnostic-errors}
+Stage 1 Main inverts 58 of 185 final controlled pairs. At 50M it selects a
+16-layer model with PPL 28.8824, while the 14-layer pool optimum achieves
+26.2937. Three mechanisms could explain these errors. First, fixed variance lets
+the MP scale \(s^2M\) grow with the larger matrix dimension \(M\). Second,
+undiscounted attention can reward additional depth even when measured PPL worsens.
+Third, projection shape and multiplicity capture the number of heads but omit
+complementarity and redundancy among learned heads.
+
 \clearpage
-\section{Results}
+\section{Stage 2: Scale-Normalized Depth-Aware NSC (SNDA)}
+
+\subsection{Zero-Hyperparameter Formulation}
+
+The first two diagnostic hypotheses suggest two changes: normalize the scale of each matrix and discount each block by depth. We retain the original projection groups.
+With \(M=\max(m,n)\) the unit spectral scale \(s^2M=1\) removes size-dependent scaling
+from the integrand while preserving rank and aspect ratio:
+\[
+ s_{\text{crit}}(m,n)=\frac{1}{\sqrt{\max(m,n)}},\qquad
+ S_{\text{SNDA}}=\sum_{l=1}^{L}\frac{A_l+F_l}{\sqrt{l}},
+\]
+where \(A_l\) and \(F_l\) now use \(s_{\text{crit}}(m,n)\) for each matrix.
+At large negative \(\beta\), the Stage 1 joint weight shrinks as \(Q_l\) grows
+and can over-penalize attention. The fixed inverse-square-root discount is a milder depth prior
+that curbs the potential excess reward for deep models identified in Section~\ref{sec:diagnostic-errors}.
+With identical attention in adjacent layers, placing the larger FFN capacity first
+increases the score by the capacity difference times the difference in depth weights.
+
+\subsection{Unified Archive Results and Component Ablations}
+
 \begin{table}[!hb]
   \centering
   \caption{Rank correlations and final 50M Top-1 absolute regret. D and F denote
@@ -145,88 +215,44 @@ selected PPL minus the best feasible PPL, averaged over 200 seeded tie-breaks.
   \end{tabular}
 \end{table}
 
-Stage 1 main improves development \(\rho\) from 0.9697 to 0.9728 and final \(\rho\)
-from 0.9659 to 0.9734 (Table~\ref{tab:ranking}). On development, regret drops from
-1.9408 to zero at 10M Top-1 and from 0.5650 to zero at 20M Top-3. The parameter-count
-baseline also reaches zero in both settings. On final, main matches baseline in seven
-of eight budget settings and raises 50M Top-1 regret from 1.3715 to 2.5887.
-
-\begin{figure}[!htbp]
-  \centering
-  \includegraphics[width=0.96\linewidth]{figure1.pdf}
-  \caption{Development Spearman \(\rho\) and global Kendall \(\tau_b\) versus
-    \(|\beta|\). Solid lines show negative \(\beta\) and dashed lines show positive \(\beta\).}
-  \label{fig:beta-sweep}
-\end{figure}
-
-Figure~\ref{fig:beta-sweep} shows limited sensitivity near \(\beta=0\). For
-negative \(\beta\), the main and exponential \(\rho\) curves peak at
-\(|\beta|=100\) within the sampled grid and fall at 1000. Strong joint damping
-degrades both ranking measures. The repository provides the grid, full budget
-tables and reproduction commands \cite{repo}.
-
-\clearpage
-\section{Diagnostic error analysis and scale-normalized extension}
-\subsection{Diagnostic errors}
-\label{sec:diagnostic-errors}
-Stage 1 main inverts 58 of 185 final controlled pairs. At 50M it selects a
-16-layer model with PPL 28.8824, while the 14-layer pool optimum achieves
-26.2937. Three mechanisms could explain these errors. First, fixed variance lets
-the MP scale \(s^2M\) grow with the larger matrix dimension \(M\). Second,
-undiscounted attention can reward additional depth even when measured PPL worsens.
-Third, projection shape and multiplicity capture the number of heads but omit
-complementarity and redundancy among learned heads.
-
-\subsection{Stage 2 scale-normalized depth-aware NSC}
-We retain the projection groups and use a separate scale for each matrix.
-With \(M=\max(m,n)\) the unit spectral scale \(s^2M=1\) removes size-dependent scaling
-from the integrand while preserving rank and aspect ratio:
-\[
- s_{\text{crit}}(m,n)=\frac{1}{\sqrt{\max(m,n)}},\qquad
- S_{\text{SNDA}}=\sum_{l=1}^{L}\frac{A_l+F_l}{\sqrt{l}},
-\]
-where \(A_l\) and \(F_l\) now use \(s_{\text{crit}}(m,n)\) for each matrix.
-At large negative \(\beta\), the Stage 1 joint weight shrinks as \(Q_l\) grows
-and can over-penalize attention. The fixed inverse-square-root discount is a milder depth prior
-that curbs the excess reward for deep models identified in Section~\ref{sec:diagnostic-errors}.
-With identical attention in adjacent layers, placing the larger FFN capacity first
-increases the score by the capacity difference times the difference in depth weights.
-
-\subsection{Exploratory results and limits}
 Stage 2 reaches the highest Spearman \(\rho\) on development (0.9753) and
 final (0.9780), and improves final controlled \(\tau_b\) to 0.3946.
-It fixes eight of main's final inversions and introduces six, leaving 56.
-Final 50M Top-1 regret falls from 2.5887 to 1.3291. The other seven final
-budget settings and all eight development settings match main. Development controlled
+Relative to Main, it corrects eight pairwise inversions and introduces six, leaving 56.
+The same change reduces final 50M Top-1 regret from 2.5887 to 1.3291. Main and SNDA agree
+in regret at the other seven final settings and all eight development settings.
+
+Development controlled
 \(\tau_b\) falls from 0.6667 to 0.6333, and exponential retains the highest global
 \(\tau_b\) on both splits.
 
-Scale-only removes depth weighting, while Depth-only keeps \(s=0.02\). On final,
-Scale-only matches SNDA on controlled \(\tau_b\) and 50M Top-1 regret, but drops
-global \(\rho\) below NSC. Depth-only slightly improves global \(\rho\) over NSC,
-while its controlled \(\tau_b\) drops to 0.2865 and 50M regret remains 2.5887.
-The combination leads both global \(\rho\) columns. No single component reproduces
-that pattern, and the full budget results vary by cap and \(k\) \cite{repo}.
+Scale-only removes the depth discount. It recovers both of SNDA's fine-grained final results:
+controlled \(\tau_b=0.3946\) and 50M Top-1 regret of 1.3291. Its final global \(\rho\) is
+0.9566, below Original NSC (0.9659). Depth-only applies the discount at the original scale \(s=0.02\):
+final global \(\rho\) rises to 0.9695, controlled \(\tau_b\) falls to 0.2865, and 50M
+Top-1 regret is 2.5887. Full results by cap and \(k\) are available in the repository \cite{repo}.
 
-We designed Stage 2 after inspecting final errors, so these results are exploratory.
-Controlled pairs share architectures and still differ in factors such as embedding
-configuration and depth. Each candidate has one archived trained outcome, and
-the repetitions vary tie-breaking alone. The point estimates establish neither
-statistical significance nor causality. The functional role of attention heads remains open.
+The final-split errors informed the design of SNDA, so its archive results are exploratory.
+Each architecture contributes one trained outcome, and models of similar size can differ in both
+depth and embedding configuration. The depth discount also favors wide FFNs in early layers.
+To distinguish that ordering preference from a penalty on total depth, we next permute FFN
+widths within a decoder of fixed depth.
 
-\newpage
-\section{Independent validation and causal study}
-\textbf{Causal study.} We trained three matched 17.04M-parameter decoders
-(17,036,544 parameters each) from scratch on tokenized WikiText-2 using one
-Kaggle Tesla T4 in FP16. Each of the nine runs used 2,000 steps and 8.19M
-training tokens (context 256, batch size 16). For each paired seed (42, 43, 44),
-the models shared the FFN-width multiset, matched initial weights, data order,
-and optimizer schedule. Only the arrangement of FFN widths changed.
+\clearpage
+\section{Causal Disentanglement and Statistical Diagnostics}
 
-\begin{table}[!htbp]
+\subsection{Controlled Causal Intervention on WikiText-2}
+
+We trained three six-layer decoders from scratch on tokenized WikiText-2. Each had
+17,036,544 parameters (17.04M), with three FFNs of width 1,024 and three of width 2,048.
+Only their order varied. For each seed (42, 43, 44), we matched attention initialization by
+position, FFN initialization by width and occurrence, data order, and optimizer schedule.
+All nine runs used FP16 on a Kaggle Tesla T4 for 2,000 steps (8.19M tokens, context length
+256, batch size 16).
+
+\begin{table}[!ht]
   \centering
-  \caption{WikiText-2 perplexity across three paired seeds, reported as mean
-    $\pm$ sample SD. Difference rows use within-seed subtraction. Lower is better.}
+  \caption{WikiText-2 perplexity across three paired seeds (mean $\pm$ sample SD).
+    Paired differences use unrounded run values. Lower PPL is better.}
   \label{tab:causal}
   \setlength{\tabcolsep}{7pt}
   \renewcommand{\arraystretch}{1.12}
@@ -244,46 +270,45 @@ and optimizer schedule. Only the arrangement of FFN widths changed.
   \end{tabular}
 \end{table}
 
-Table~\ref{tab:causal} ranks the orders from best to worst by mean PPL:
-narrow-first, random, wide-first. Wide-first had higher PPL than both
-alternatives at every seed on both splits. Main ($-100$), Exponential ($-100$),
-Stage 2 SNDA, and Depth-only predict the reverse order. Only Joint ($-1$)
-matches the observed mean ranking. Original NSC and Scale-only tie all three.
+Wide-first increased both validation and test PPL relative to each alternative at every seed
+(Table~\ref{tab:causal}). Narrow-first achieved the lowest mean PPL, followed by Random.
+Main ($-100$), Exponential ($-100$), SNDA, and Depth-only predict the reverse order. Joint
+($-1$) matches the observed mean ranking. Original NSC and Scale-only tie all three.
 
-The paired intervention shows that FFN order affects PPL in this setting and
-provides a counterexample to a universal wide-first advantage. The archive
-ablations associate the gains in final controlled agreement and 50M Top-1
-selection with per-matrix scale normalization. Depth discounting addresses the
-reward for deep models, and the combined score yields the highest global
-Spearman correlation. These results motivate decoupling the total-depth
-penalty from the ordering of FFN widths within a model.
+Holding depth and parameter count fixed isolates a causal effect of FFN order in these decoders:
+the higher PPL of Wide-first rules out a universal wide-first advantage. This result clarifies
+the archive ablations. Per-matrix normalization alone recovers SNDA's gains in final controlled
+\(\tau_b\) and 50M selection. Adding the depth discount reduces the score contributed by later
+blocks and raises final global \(\rho\) from 0.9566 to 0.9780. Its benefit across architectures
+therefore gives no basis for placing wide FFNs first within one architecture. A proxy should
+model total depth separately from FFN width order.
 
-\textbf{Cross-benchmark validation.} We froze the scorers, eligibility rules,
-and endpoints at commit
-\texttt{c5c0381e49be578c69c6bff5937057e98cdf91dd} \cite{repo}. AutoFormer ImageNet
-validation accuracy \cite{autoformer} and HAT test BLEU \cite{hat} remain
-pending aligned evaluation panels. The blind protocol seals architecture
-manifests and scores before joining performance labels.
+\subsection{Statistical Resolution and Evaluation Scope}
 
-\textbf{Sampling and embedding diagnostics.} Across 2,000 width-stratified
-architecture bootstrap replicates at the frozen settings, Stage 1 main's
-Spearman \(\rho\) delta over Original NSC is \(+0.0031\) (95\% CI
-\([-0.0128,\allowbreak +0.0178]\)) on development and \(+0.0074\)
-(\([-0.0059,\allowbreak +0.0232]\)) on final; all three ranking-metric
-intervals for main cross zero, within panel sampling sensitivity. Stratifying by
-exact eight-field adaptive-embedding configuration (AdaEmb shares 7.8\%--97.9\%
-across the 200 models) splits development into 34 groups (max 7) and final into
-35 groups (max 8), all below \(n=10\), leaving embedding confounding open.
+We estimated the resolution of the archive comparison by bootstrapping architectures within
+hidden-width strata (2,000 replicates). Main's gain over Original NSC in Spearman \(\rho\)
+was \(+0.0031\) on development (95\% CI \([-0.0128,+0.0178]\)) and \(+0.0074\) on final
+(\([-0.0059,+0.0232]\)). All three ranking-metric difference intervals include zero on each split.
+Adaptive embeddings account for 7.8\%--97.9\% of model parameters. Matching all eight embedding
+fields yields 34 development groups (largest \(n=7\)) and 35 final groups (largest \(n=8\)):
+each falls below the ten-model threshold for estimating within-group correlations.
+
+Both experiments concern autoregressive language decoders.
+Commit \texttt{c5c0381e} \cite{repo} freezes the seven scorers, eligibility rules, and blind
+evaluation protocol for AutoFormer ImageNet accuracy \cite{autoformer} and HAT translation
+BLEU \cite{hat}. The protocol requires hashing each candidate manifest and its scores before
+opening the performance labels.
 
 \section{Conclusion}
-Stage 1 signed FFN weighting makes NSC order-sensitive and raises Spearman
-\(\rho\), while zero-hyperparameter Stage 2 SNDA reaches \(\rho = 0.9780\) and
-cuts final 50M Top-1 regret to \(1.3291\). Yet bootstrap intervals span zero,
-embedding strata are sparse, and paired WikiText-2 training favors narrow-first
-over wide-first, showing that depth discounting must be decoupled from FFN
-width order. All 165 tests, benchmarks, and figures reproduce offline via
-\texttt{python scripts/\allowbreak reproduce\_all.py} \cite{repo}.
+Although finite-sample bootstrap uncertainty and sparse embedding strata limit the archive's
+resolution, zero-hyperparameter SNDA achieves the highest global Spearman \(\rho\) on both
+splits and reduces final 50M Top-1 regret to 1.3291. Paired training rejects a universal
+wide-first advantage, identifying a design principle for architecture scoring: separate the
+penalty on total depth from the order of FFN widths. The offline command
+\texttt{python scripts/\allowbreak reproduce\_all.py} runs all 165 tests and regenerates
+the benchmark comparisons and Figure~\ref{fig:beta-sweep} \cite{repo}.
 
+\clearpage
 \begin{thebibliography}{9}
 \setlength{\itemsep}{1pt}
 \setlength{\parsep}{0pt}
